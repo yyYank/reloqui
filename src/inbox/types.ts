@@ -1,6 +1,6 @@
-export type InboxStatus = "needs-review" | "done";
+export type InboxStatus = "needs-review" | "done" | "suggestion";
 
-export type InboxKind = "report" | "pull-request" | "document";
+export type InboxKind = "report" | "pull-request" | "document" | "suggestion";
 
 export type InboxSection = {
   heading: string;

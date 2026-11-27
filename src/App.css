@@ -683,3 +683,8 @@ p {
   padding: 6px 10px;
   border: 1px solid var(--border);
 }
+
+.status.suggestion {
+  background: #fff4d6;
+  color: #9a6700;
+}

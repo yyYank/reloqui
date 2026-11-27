@@ -1,5 +1,6 @@
 import {
   Archive,
+  Lightbulb,
   Calendar,
   Clock,
   Ellipsis,
@@ -97,6 +98,7 @@ function NavLink({
 const statusLabels: Record<InboxStatus, string> = {
   "needs-review": "要確認",
   done: "完了",
+  suggestion: "提案",
 };
 
 // lucide-react にはブランドアイコンがないので GitHub だけ SVG で描く
@@ -112,7 +114,7 @@ function KindIcon({ kind, size }: { kind: InboxKind; size: number }) {
   if (kind === "pull-request") {
     return <GithubIcon size={size} />;
   }
-  const Icon = kind === "report" ? Sun : FileText;
+  const Icon = kind === "report" ? Sun : kind === "suggestion" ? Lightbulb : FileText;
   return <Icon size={size} />;
 }
 
@@ -252,20 +254,28 @@ function InboxDetail({ item, now, reload }: { item: InboxItem; now: Date; reload
   const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
 
+  // 提案は「進める」でその指示文を実行し、実行結果は前回の続きを実行する
+  const isSuggestion = item.kind === "suggestion";
+  const base = isSuggestion ? `/api/suggestions/${item.id}` : `/api/inbox/${item.id}`;
+
   const proceed = async (extra?: string) => {
     setError(undefined);
-    if (!(await postJson(`/api/inbox/${item.id}/continue`, { instruction: extra }))) {
+    if (!(await postJson(isSuggestion ? `${base}/accept` : `${base}/continue`, { instruction: extra }))) {
       setError("実行を始められませんでした");
       return;
     }
     setInstructionOpen(false);
     setInstruction("");
+    if (isSuggestion) {
+      await reload();
+      return;
+    }
     setNotice("続きの実行を始めました。結果は Inbox に届きます。");
   };
 
   const archive = async () => {
     setMenuOpen(false);
-    if (!(await postJson(`/api/inbox/${item.id}/archive`))) {
+    if (!(await postJson(`${base}/archive`))) {
       setError("アーカイブできませんでした");
       return;
     }
@@ -273,7 +283,9 @@ function InboxDetail({ item, now, reload }: { item: InboxItem; now: Date; reload
   };
 
   const { startedAt, finishedAt } = item.run;
-  const runLabel = `実行：${formatInboxTime(startedAt, now)} – ${formatClock(finishedAt)}（${minutesBetween(startedAt, finishedAt)}分）`;
+  const runLabel = isSuggestion
+    ? `提案：${formatInboxTime(startedAt, now)}`
+    : `実行：${formatInboxTime(startedAt, now)} – ${formatClock(finishedAt)}（${minutesBetween(startedAt, finishedAt)}分）`;
   return (
     <>
       <div className="detail-head">

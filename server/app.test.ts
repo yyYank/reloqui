@@ -63,7 +63,7 @@ describe("app", () => {
     ]);
   });
 
-  // 定期実行を登録すると一覧に出て、前回の実行状況もつくことを検証する
+  // 定期実行を登録すると一覧に出て、前回の実行状況と結果（失敗ならエラー）もつくことを検証する
   it("POST /api/schedules で登録した定期実行が GET /api/schedules に出る", async () => {
     const app = createApp({ taskStore, runStore, agents });
 
@@ -94,7 +94,7 @@ describe("app", () => {
         schedule: "09:00",
         agent: "codex",
         cwd: dir,
-        lastRun: { status: "succeeded", startedAt: "2026-11-27T00:00:00.000Z" },
+        lastRun: { status: "succeeded", startedAt: "2026-11-27T00:00:00.000Z", body: "同期しました" },
       },
     ]);
   });

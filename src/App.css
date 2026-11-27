@@ -489,3 +489,32 @@ p {
 .form-notice {
   color: var(--done-text);
 }
+
+.last-run {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.last-run h3 {
+  margin-bottom: 12px;
+  font-size: 18px;
+}
+
+.last-run pre {
+  max-height: 320px;
+  margin: 0;
+  padding: 16px;
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.last-run pre.failed {
+  background: var(--review-bg);
+  color: var(--review-text);
+}

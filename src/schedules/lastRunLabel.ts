@@ -1,6 +1,6 @@
 import { formatInboxTime } from "../inbox/formatInboxTime";
 
-export type LastRun = { status: "running" | "succeeded" | "failed"; startedAt: string };
+export type LastRun = { status: "running" | "succeeded" | "failed"; startedAt: string; body?: string };
 
 const statusLabels: Record<LastRun["status"], string> = {
   running: "実行中",

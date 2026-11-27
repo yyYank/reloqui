@@ -17,9 +17,14 @@ export function SchedulesPage() {
       .then(setSchedules)
       .catch(() => setSchedules([]));
 
+  // 実行中の状態や結果が変わるので、定期的に取り直す
   useEffect(() => {
     load();
+    const timer = setInterval(load, 30_000);
+    return () => clearInterval(timer);
   }, []);
+
+  const editing = schedules?.find((entry) => entry.id === editingId);
 
   const startEdit = (entry: ScheduleEntry) => {
     setEditingId(entry.id);
@@ -102,7 +107,7 @@ export function SchedulesPage() {
                     <span className="agent-badge">{entry.agent}</span>
                   </span>
                   <span className="inbox-row-excerpt">
-                    毎日 {entry.schedule}・{entry.cwd || "ホーム"}
+                    毎日 {entry.schedule}・{entry.cwd ?? "作業フォルダ未設定"}
                   </span>
                   <span className="inbox-row-excerpt">前回：{lastRunLabel(entry.lastRun, now)}</span>
                 </span>
@@ -150,11 +155,11 @@ export function SchedulesPage() {
             </label>
           </div>
           <label>
-            作業フォルダ
+            作業フォルダ（プロジェクトのパス）
             <input
               value={form.cwd}
               onChange={(e) => setForm({ ...form, cwd: e.target.value })}
-              placeholder="空ならホーム"
+              placeholder="/Users/you/ghq/github.com/you/project"
             />
           </label>
           {error && <p className="form-error">{error}</p>}
@@ -181,6 +186,12 @@ export function SchedulesPage() {
             )}
           </div>
         </form>
+        {editing && (
+          <div className="last-run">
+            <h3>前回の実行：{lastRunLabel(editing.lastRun, now)}</h3>
+            {editing.lastRun?.body && <pre className={editing.lastRun.status}>{editing.lastRun.body}</pre>}
+          </div>
+        )}
       </section>
     </>
   );

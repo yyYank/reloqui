@@ -1,4 +1,5 @@
 import {
+  Archive,
   Calendar,
   Clock,
   Ellipsis,
@@ -38,22 +39,34 @@ function useRoute(): Route {
 }
 
 // 実行は裏で終わるので、Inbox を開いたときと 30 秒ごとに取り直す
-function useInbox(route: Route): InboxItem[] | undefined {
+function loadInbox(): Promise<InboxItem[]> {
+  return fetch("/api/inbox")
+    .then((res) => res.json())
+    .then((entries: ApiInboxEntry[]) => entries.map(fromApi))
+    .catch(() => []);
+}
+
+function useInbox(route: Route): { items: InboxItem[] | undefined; reload: () => Promise<void> } {
   const [items, setItems] = useState<InboxItem[]>();
+  const reload = () => loadInbox().then(setItems);
   useEffect(() => {
     if (route !== "inbox") {
       return;
     }
-    const load = () =>
-      fetch("/api/inbox")
-        .then((res) => res.json())
-        .then((entries: ApiInboxEntry[]) => setItems(entries.map(fromApi)))
-        .catch(() => setItems([]));
-    load();
-    const timer = setInterval(load, 30_000);
+    reload();
+    const timer = setInterval(reload, 30_000);
     return () => clearInterval(timer);
   }, [route]);
-  return items;
+  return { items, reload };
+}
+
+async function postJson(url: string, body?: unknown): Promise<boolean> {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body ?? {}),
+  });
+  return res.ok;
 }
 
 function NavLink({
@@ -110,7 +123,7 @@ function formatClock(date: Date): string {
 
 export function App() {
   const route = useRoute();
-  const items = useInbox(route);
+  const { items, reload } = useInbox(route);
   const reviewCount = items?.filter((item) => item.status === "needs-review").length ?? 0;
 
   return (
@@ -142,7 +155,7 @@ export function App() {
         <NavLink to="settings" current={route} label="Settings" icon={Settings} />
       </nav>
 
-      {route === "inbox" && <InboxPage items={items} />}
+      {route === "inbox" && <InboxPage items={items} reload={reload} />}
       {route === "schedules" && <SchedulesPage />}
       {route !== "inbox" && route !== "schedules" && <ComingSoon route={route} />}
     </div>
@@ -166,7 +179,7 @@ function ComingSoon({ route }: { route: Route }) {
   );
 }
 
-function InboxPage({ items }: { items: InboxItem[] | undefined }) {
+function InboxPage({ items, reload }: { items: InboxItem[] | undefined; reload: () => Promise<void> }) {
   const [selectedId, setSelectedId] = useState<string>();
   const now = new Date();
   const selected = items?.find((item) => item.id === selectedId) ?? items?.[0];
@@ -192,7 +205,9 @@ function InboxPage({ items }: { items: InboxItem[] | undefined }) {
         </ul>
       </section>
 
-      <section className="inbox-detail panel">{selected && <InboxDetail item={selected} now={now} />}</section>
+      <section className="inbox-detail panel">
+        {selected && <InboxDetail key={selected.id} item={selected} now={now} reload={reload} />}
+      </section>
     </>
   );
 }
@@ -225,7 +240,33 @@ function InboxRow({
   );
 }
 
-function InboxDetail({ item, now }: { item: InboxItem; now: Date }) {
+function InboxDetail({ item, now, reload }: { item: InboxItem; now: Date; reload: () => Promise<void> }) {
+  const [instructionOpen, setInstructionOpen] = useState(false);
+  const [instruction, setInstruction] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [notice, setNotice] = useState<string>();
+  const [error, setError] = useState<string>();
+
+  const proceed = async (extra?: string) => {
+    setError(undefined);
+    if (!(await postJson(`/api/inbox/${item.id}/continue`, { instruction: extra }))) {
+      setError("実行を始められませんでした");
+      return;
+    }
+    setInstructionOpen(false);
+    setInstruction("");
+    setNotice("続きの実行を始めました。結果は Inbox に届きます。");
+  };
+
+  const archive = async () => {
+    setMenuOpen(false);
+    if (!(await postJson(`/api/inbox/${item.id}/archive`))) {
+      setError("アーカイブできませんでした");
+      return;
+    }
+    await reload();
+  };
+
   const { startedAt, finishedAt } = item.run;
   const runLabel = `実行：${formatInboxTime(startedAt, now)} – ${formatClock(finishedAt)}（${minutesBetween(startedAt, finishedAt)}分）`;
   return (
@@ -263,18 +304,55 @@ function InboxDetail({ item, now }: { item: InboxItem; now: Date }) {
         </div>
       )}
 
+      {instructionOpen && (
+        <div className="instruction">
+          <textarea
+            rows={4}
+            value={instruction}
+            onChange={(e) => setInstruction(e.target.value)}
+            placeholder="追加の指示（例：edit モードで進めて）"
+          />
+          <button
+            type="button"
+            className="primary"
+            disabled={instruction.trim() === ""}
+            onClick={() => proceed(instruction)}
+          >
+            指示を添えて実行
+          </button>
+        </div>
+      )}
+      {error && <p className="form-error">{error}</p>}
+      {notice && <p className="form-notice">{notice}</p>}
+
       <div className="actions">
-        <button type="button" className="primary">
+        <button type="button" className="primary" onClick={() => proceed()}>
           <Play size={18} fill="currentColor" />
           進める
         </button>
-        <button type="button" className="secondary">
+        <button type="button" className="secondary" onClick={() => setInstructionOpen(!instructionOpen)}>
           <WandSparkles size={18} />
           指示を追加
         </button>
-        <button type="button" className="secondary icon-only" aria-label="その他の操作">
-          <Ellipsis size={20} />
-        </button>
+        <div className="more">
+          <button
+            type="button"
+            className="secondary icon-only"
+            aria-label="その他の操作"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(!menuOpen)}
+          >
+            <Ellipsis size={20} />
+          </button>
+          {menuOpen && (
+            <div className="more-menu" role="menu">
+              <button type="button" role="menuitem" onClick={archive}>
+                <Archive size={18} />
+                アーカイブ
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </>
   );

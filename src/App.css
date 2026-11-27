@@ -518,3 +518,67 @@ p {
   background: var(--review-bg);
   color: var(--review-text);
 }
+
+/* ===== Inbox actions ===== */
+.instruction {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.instruction textarea {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.instruction .primary {
+  align-self: flex-end;
+  padding: 12px 20px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: #fff;
+}
+
+.instruction .primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.more {
+  position: relative;
+  display: flex;
+}
+
+.actions .more .icon-only {
+  width: 70px;
+}
+
+.more-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  min-width: 180px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(80, 70, 160, 0.12);
+}
+
+.actions .more-menu button {
+  justify-content: flex-start;
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  font-size: 16px;
+}
+
+.actions .more-menu button:hover {
+  background: var(--surface-alt);
+}

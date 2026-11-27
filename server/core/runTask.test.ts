@@ -1,0 +1,41 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { JsonRunStore } from "./runStore";
+import { runTask } from "./runTask";
+
+describe("runTask", () => {
+  let dir: string;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), "reloqui-"));
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  // タスクの指示文がエージェントに渡り、成功するとsucceededと出力が記録されることを検証する
+  it("エージェントが成功すると実行がsucceededになり出力が残る", async () => {
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const prompts: string[] = [];
+    const agent = async (prompt: string) => {
+      prompts.push(prompt);
+      return "棚卸し結果";
+    };
+
+    const run = await runTask(
+      { id: "task-1", title: "朝の棚卸し", prompt: "IssueとPRを確認して" },
+      { runStore, agent },
+    );
+
+    expect(prompts).toEqual(["IssueとPRを確認して"]);
+    expect(await runStore.get(run.id)).toEqual({
+      id: run.id,
+      taskId: "task-1",
+      status: "succeeded",
+      output: "棚卸し結果",
+    });
+  });
+});

@@ -4,10 +4,13 @@ import { serve } from "@hono/node-server";
 import { createApp } from "./app";
 import { createClaudeAgent } from "./core/claudeAgent";
 import { createCodexAgent } from "./core/codexAgent";
+import { execWithStdin } from "./core/exec";
 import { runDueTasks } from "./core/runDueTasks";
+import { runSuggestions } from "./core/runSuggestions";
 import { JsonProjectStore } from "./core/projectStore";
 import { JsonRunStore } from "./core/runStore";
 import { JsonSettingsStore } from "./core/settingsStore";
+import { JsonSuggestionStore } from "./core/suggestionStore";
 import { JsonTaskStore } from "./core/taskStore";
 
 const port = 13100;
@@ -19,8 +22,11 @@ const deps = {
   runStore: new JsonRunStore(join(dataDir, "runs.json")),
   projectStore: new JsonProjectStore(join(dataDir, "projects.json")),
   settingsStore: new JsonSettingsStore(join(dataDir, "settings.json")),
+  suggestionStore: new JsonSuggestionStore(join(dataDir, "suggestions.json")),
   agents: { claude: createClaudeAgent(), codex: createCodexAgent() },
 };
+
+const suggestDeps = { ...deps, exec: execWithStdin, agent: createCodexAgent(execWithStdin, { readOnly: true }) };
 
 const interrupted = await deps.runStore.failRunning("サーバーの再起動で中断されました");
 if (interrupted > 0) {
@@ -36,8 +42,9 @@ setInterval(async () => {
   ticking = true;
   try {
     await runDueTasks(deps, new Date());
+    await runSuggestions(suggestDeps, new Date());
   } catch (error) {
-    console.error("runDueTasks failed", error);
+    console.error("scheduled work failed", error);
   } finally {
     ticking = false;
   }

@@ -22,4 +22,20 @@ describe("createCodexAgent", () => {
       },
     ]);
   });
+
+  // 提案用は読み取り専用の sandbox で動かすことを検証する
+  it("読み取り専用を指定すると -s read-only で動かす", async () => {
+    const calls: unknown[] = [];
+    const agent = createCodexAgent(
+      async (_command, args) => {
+        calls.push(args);
+        return { stdout: "" };
+      },
+      { readOnly: true },
+    );
+
+    await agent("提案して", { cwd: "/work" });
+
+    expect(calls).toEqual([["exec", "-s", "read-only", "-"]]);
+  });
 });

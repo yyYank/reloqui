@@ -9,6 +9,7 @@ export type Run = {
   status: RunStatus;
   startedAt: string;
   finishedAt?: string;
+  archivedAt?: string;
   output?: string;
   error?: string;
 };
@@ -29,6 +30,10 @@ export class JsonRunStore {
 
   async fail(id: string, error: string, now = new Date()): Promise<void> {
     await this.update(id, { status: "failed", finishedAt: now.toISOString(), error });
+  }
+
+  async archive(id: string, now = new Date()): Promise<void> {
+    await this.update(id, { archivedAt: now.toISOString() });
   }
 
   async get(id: string): Promise<Run | undefined> {

@@ -63,5 +63,14 @@ export function createApp({ taskStore, runStore, agents }: AppDeps) {
     return c.body(null, 202);
   });
 
+  app.post("/inbox/:id/archive", async (c) => {
+    const run = await runStore.get(c.req.param("id"));
+    if (!run) {
+      return c.json({ error: "not found" }, 404);
+    }
+    await runStore.archive(run.id);
+    return c.body(null, 204);
+  });
+
   return app;
 }

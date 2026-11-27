@@ -212,4 +212,19 @@ describe("app", () => {
 
     expect(res.status).toBe(404);
   });
+
+  // アーカイブした項目は Inbox から消え、実行の記録は残ることを検証する
+  it("POST /api/inbox/:id/archive でInboxから外す", async () => {
+    const app = createApp({ taskStore, runStore, agents });
+    const task = await taskStore.create({ title: "同期", prompt: "同期して" });
+    const run = await runStore.start(task.id);
+    await runStore.succeed(run.id, "同期しました");
+
+    const res = await app.request(`/api/inbox/${run.id}/archive`, { method: "POST" });
+
+    expect(res.status).toBe(204);
+    expect(await (await app.request("/api/inbox")).json()).toEqual([]);
+    expect(await runStore.get(run.id)).toMatchObject({ output: "同期しました", archivedAt: expect.any(String) });
+    expect((await app.request("/api/inbox/missing/archive", { method: "POST" })).status).toBe(404);
+  });
 });

@@ -11,12 +11,12 @@ export type InboxEntry = {
   finishedAt: string;
 };
 
-// 終わった実行を新しい順に並べる。失敗や、エージェントが done と申告していないものは要確認にする
+// 終わった実行（アーカイブ済みを除く）を新しい順に並べる。失敗や、エージェントが done と申告していないものは要確認にする
 export async function listInbox(taskStore: JsonTaskStore, runStore: JsonRunStore): Promise<InboxEntry[]> {
   const tasks = await taskStore.list();
   const entries: InboxEntry[] = [];
   for (const run of await runStore.list()) {
-    if (run.status === "running" || !run.finishedAt) {
+    if (run.status === "running" || !run.finishedAt || run.archivedAt) {
       continue;
     }
     entries.push({

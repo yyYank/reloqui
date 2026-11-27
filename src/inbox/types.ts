@@ -1,0 +1,20 @@
+export type InboxStatus = "needs-review" | "done";
+
+export type InboxKind = "report" | "pull-request" | "document";
+
+export type InboxSection = {
+  heading: string;
+  items: string[];
+};
+
+export type InboxItem = {
+  id: string;
+  kind: InboxKind;
+  title: string;
+  excerpt: string;
+  status: InboxStatus;
+  receivedAt: Date;
+  run: { startedAt: Date; finishedAt: Date };
+  summary: string;
+  sections: InboxSection[];
+};

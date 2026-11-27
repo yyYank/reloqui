@@ -1,0 +1,42 @@
+import { randomUUID } from "node:crypto";
+import { readJsonArray, writeJson } from "./jsonFile";
+import type { SuggestionDraft } from "./suggestions";
+
+export type Suggestion = SuggestionDraft & {
+  id: string;
+  // 提案を作った実行
+  runId: string;
+  createdAt: string;
+  archivedAt?: string;
+  // 「進める」で始めた実行
+  acceptedRunId?: string;
+};
+
+export class JsonSuggestionStore {
+  constructor(private readonly filePath: string) {}
+
+  async addMany(drafts: SuggestionDraft[], runId: string, now = new Date()): Promise<Suggestion[]> {
+    const created = drafts.map((draft) => ({ id: randomUUID(), runId, createdAt: now.toISOString(), ...draft }));
+    await writeJson(this.filePath, [...(await this.list()), ...created]);
+    return created;
+  }
+
+  async list(): Promise<Suggestion[]> {
+    return readJsonArray<Suggestion>(this.filePath);
+  }
+
+  async get(id: string): Promise<Suggestion | undefined> {
+    return (await this.list()).find((suggestion) => suggestion.id === id);
+  }
+
+  async update(id: string, patch: Partial<Pick<Suggestion, "archivedAt" | "acceptedRunId">>): Promise<void> {
+    const suggestions = await this.list();
+    if (!suggestions.some((suggestion) => suggestion.id === id)) {
+      throw new Error(`suggestion not found: ${id}`);
+    }
+    await writeJson(
+      this.filePath,
+      suggestions.map((suggestion) => (suggestion.id === id ? { ...suggestion, ...patch } : suggestion)),
+    );
+  }
+}

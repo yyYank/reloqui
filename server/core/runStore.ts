@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { readJsonArray, writeJson } from "./jsonFile";
 
-export type RunStatus = "running" | "succeeded";
+export type RunStatus = "running" | "succeeded" | "failed";
 
 export type Run = {
   id: string;
   taskId: string;
   status: RunStatus;
   output?: string;
+  error?: string;
 };
 
 export class JsonRunStore {
@@ -26,6 +27,14 @@ export class JsonRunStore {
       throw new Error(`run not found: ${id}`);
     }
     await this.save(runs.map((run) => (run.id === id ? { ...run, status: "succeeded", output } : run)));
+  }
+
+  async fail(id: string, error: string): Promise<void> {
+    const runs = await this.list();
+    if (!runs.some((run) => run.id === id)) {
+      throw new Error(`run not found: ${id}`);
+    }
+    await this.save(runs.map((run) => (run.id === id ? { ...run, status: "failed", error } : run)));
   }
 
   async get(id: string): Promise<Run | undefined> {

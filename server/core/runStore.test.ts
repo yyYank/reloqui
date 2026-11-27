@@ -37,4 +37,19 @@ describe("JsonRunStore", () => {
 
     await expect(store.succeed("missing", "出力")).rejects.toThrow("run not found: missing");
   });
+
+  // 実行が失敗するとfailed状態になり、エラー内容が残ることを検証する
+  it("開始した実行を失敗にすると状態とエラー内容が記録される", async () => {
+    const store = new JsonRunStore(join(dir, "runs.json"));
+
+    const run = await store.start("task-1");
+    await store.fail(run.id, "CLIが異常終了した");
+
+    expect(await store.get(run.id)).toEqual({
+      id: run.id,
+      taskId: "task-1",
+      status: "failed",
+      error: "CLIが異常終了した",
+    });
+  });
 });

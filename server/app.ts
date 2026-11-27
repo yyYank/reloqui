@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { continuationPrompt } from "./core/continuation";
+import { listHistory } from "./core/history";
 import { listInbox, runBody } from "./core/inbox";
 import type { JsonRunStore } from "./core/runStore";
 import { type Agent, runTask } from "./core/runTask";
@@ -90,6 +91,8 @@ export function createApp({ taskStore, runStore, agents }: AppDeps) {
     });
     return c.body(null, 202);
   });
+
+  app.get("/history", async (c) => c.json(await listHistory(taskStore, runStore)));
 
   return app;
 }

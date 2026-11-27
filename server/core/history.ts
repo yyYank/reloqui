@@ -1,0 +1,40 @@
+import { runBody } from "./inbox";
+import { parseOutcome } from "./outcome";
+import type { JsonRunStore, Run } from "./runStore";
+import type { JsonTaskStore } from "./taskStore";
+
+export type HistoryState = "running" | "done" | "needs-review" | "failed";
+
+export type HistoryEntry = {
+  id: string;
+  title: string;
+  state: HistoryState;
+  archived: boolean;
+  body: string;
+  startedAt: string;
+  finishedAt?: string;
+};
+
+function stateOf(run: Run): HistoryState {
+  if (run.status === "succeeded") {
+    return parseOutcome(run.output ?? "");
+  }
+  return run.status;
+}
+
+// Inbox と違い、アーカイブ済みや実行中も含めたすべての実行を返す
+export async function listHistory(taskStore: JsonTaskStore, runStore: JsonRunStore): Promise<HistoryEntry[]> {
+  const tasks = await taskStore.list();
+  const entries = (await runStore.list()).map(
+    (run): HistoryEntry => ({
+      id: run.id,
+      title: tasks.find((task) => task.id === run.taskId)?.title ?? "削除されたタスク",
+      state: stateOf(run),
+      archived: run.archivedAt !== undefined,
+      body: run.status === "running" ? "" : runBody(run),
+      startedAt: run.startedAt,
+      ...(run.finishedAt && { finishedAt: run.finishedAt }),
+    }),
+  );
+  return entries.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+}

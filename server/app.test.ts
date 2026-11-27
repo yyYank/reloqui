@@ -259,4 +259,47 @@ describe("app", () => {
     ]);
     expect((await app.request("/api/inbox/missing/continue", { method: "POST" })).status).toBe(404);
   });
+
+  // アーカイブ済みや実行中も含め、すべての実行が開始の新しい順に状態つきで返ることを検証する
+  it("GET /api/history はすべての実行を新しい順に返す", async () => {
+    const app = createApp({ taskStore, runStore, agents });
+    const task = await taskStore.create({ title: "同期", prompt: "同期して" });
+    const done = await runStore.start(task.id, new Date("2026-11-25T08:00:00.000Z"));
+    await runStore.succeed(done.id, "同期しました\nRELOQUI_STATUS: done", new Date("2026-11-25T08:02:00.000Z"));
+    await runStore.archive(done.id);
+    const failed = await runStore.start(task.id, new Date("2026-11-26T08:00:00.000Z"));
+    await runStore.fail(failed.id, "タイムアウトしました（30分）", new Date("2026-11-26T08:30:00.000Z"));
+    const running = await runStore.start(task.id, new Date("2026-11-27T08:00:00.000Z"));
+
+    const res = await app.request("/api/history");
+
+    expect(await res.json()).toEqual([
+      {
+        id: running.id,
+        title: "同期",
+        state: "running",
+        archived: false,
+        body: "",
+        startedAt: "2026-11-27T08:00:00.000Z",
+      },
+      {
+        id: failed.id,
+        title: "同期",
+        state: "failed",
+        archived: false,
+        body: "タイムアウトしました（30分）",
+        startedAt: "2026-11-26T08:00:00.000Z",
+        finishedAt: "2026-11-26T08:30:00.000Z",
+      },
+      {
+        id: done.id,
+        title: "同期",
+        state: "done",
+        archived: true,
+        body: "同期しました",
+        startedAt: "2026-11-25T08:00:00.000Z",
+        finishedAt: "2026-11-25T08:02:00.000Z",
+      },
+    ]);
+  });
 });

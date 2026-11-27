@@ -30,6 +30,29 @@ export class JsonTaskStore {
     return readJsonArray<Task>(this.filePath);
   }
 
+  async update(id: string, input: NewTask): Promise<Task | undefined> {
+    const tasks = await this.list();
+    if (!tasks.some((task) => task.id === id)) {
+      return undefined;
+    }
+    const updated: Task = { id, ...input };
+    await writeJson(
+      this.filePath,
+      tasks.map((task) => (task.id === id ? updated : task)),
+    );
+    return updated;
+  }
+
+  async delete(id: string): Promise<boolean> {
+    const tasks = await this.list();
+    const rest = tasks.filter((task) => task.id !== id);
+    if (rest.length === tasks.length) {
+      return false;
+    }
+    await writeJson(this.filePath, rest);
+    return true;
+  }
+
   async get(id: string): Promise<Task | undefined> {
     return (await this.list()).find((task) => task.id === id);
   }

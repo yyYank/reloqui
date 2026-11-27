@@ -22,19 +22,11 @@ export class JsonRunStore {
   }
 
   async succeed(id: string, output: string): Promise<void> {
-    const runs = await this.list();
-    if (!runs.some((run) => run.id === id)) {
-      throw new Error(`run not found: ${id}`);
-    }
-    await this.save(runs.map((run) => (run.id === id ? { ...run, status: "succeeded", output } : run)));
+    await this.update(id, { status: "succeeded", output });
   }
 
   async fail(id: string, error: string): Promise<void> {
-    const runs = await this.list();
-    if (!runs.some((run) => run.id === id)) {
-      throw new Error(`run not found: ${id}`);
-    }
-    await this.save(runs.map((run) => (run.id === id ? { ...run, status: "failed", error } : run)));
+    await this.update(id, { status: "failed", error });
   }
 
   async get(id: string): Promise<Run | undefined> {
@@ -43,6 +35,14 @@ export class JsonRunStore {
 
   private async list(): Promise<Run[]> {
     return readJsonArray<Run>(this.filePath);
+  }
+
+  private async update(id: string, patch: Partial<Omit<Run, "id" | "taskId">>): Promise<void> {
+    const runs = await this.list();
+    if (!runs.some((run) => run.id === id)) {
+      throw new Error(`run not found: ${id}`);
+    }
+    await this.save(runs.map((run) => (run.id === id ? { ...run, ...patch } : run)));
   }
 
   private async save(runs: Run[]): Promise<void> {

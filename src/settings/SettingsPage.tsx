@@ -1,0 +1,104 @@
+import { Plus, Save, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { addTime, removeTime } from "./times";
+
+type Settings = {
+  suggestions: { enabled: boolean; times: string[] };
+};
+
+export function SettingsPage() {
+  const [settings, setSettings] = useState<Settings>();
+  const [newTime, setNewTime] = useState("12:00");
+  const [notice, setNotice] = useState<string>();
+  const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    fetch("/api/settings")
+      .then((res) => res.json())
+      .then(setSettings)
+      .catch(() => setError("設定を読み込めませんでした"));
+  }, []);
+
+  if (!settings) {
+    return <section className="panel coming-soon">{error && <p className="form-error">{error}</p>}</section>;
+  }
+
+  const { enabled, times } = settings.suggestions;
+  const update = (suggestions: Settings["suggestions"]) => {
+    setSettings({ suggestions });
+    setNotice(undefined);
+  };
+
+  const save = async () => {
+    setError(undefined);
+    const res = await fetch("/api/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(settings),
+    });
+    if (!res.ok) {
+      setError((await res.json()).error ?? "保存できませんでした");
+      return;
+    }
+    setSettings(await res.json());
+    setNotice("保存しました。");
+  };
+
+  return (
+    <section className="panel coming-soon settings">
+      <h1>Settings</h1>
+
+      <div className="settings-section">
+        <h2>次の一手の提案</h2>
+        <p className="muted">
+          登録したプロジェクトと最近の実行結果をもとに、codex が次にやるべきことを Inbox
+          に提案します。提案を作るときは何も変更しません。
+        </p>
+
+        <label className="toggle">
+          <input type="checkbox" checked={enabled} onChange={(e) => update({ enabled: e.target.checked, times })} />
+          提案を作る
+        </label>
+
+        <div className="time-list">
+          <span className="muted">毎日の時刻</span>
+          <ul>
+            {times.map((time) => (
+              <li key={time}>
+                {time}
+                <button
+                  type="button"
+                  aria-label={`${time} を外す`}
+                  onClick={() => update({ enabled, times: removeTime(times, time) })}
+                >
+                  <X size={16} />
+                </button>
+              </li>
+            ))}
+            {times.length === 0 && <li className="muted">時刻がありません（提案は作られません）</li>}
+          </ul>
+          <div className="time-add">
+            <input type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} />
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => newTime && update({ enabled, times: addTime(times, newTime) })}
+            >
+              <Plus size={16} />
+              時刻を追加
+            </button>
+          </div>
+        </div>
+
+        {error && <p className="form-error">{error}</p>}
+        {notice && <p className="form-notice">{notice}</p>}
+        <div className="actions">
+          <button type="button" className="primary" onClick={save}>
+            <Save size={18} />
+            保存する
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}

@@ -688,3 +688,91 @@ p {
   background: #fff4d6;
   color: #9a6700;
 }
+
+/* ===== Settings ===== */
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 720px;
+  margin-top: 12px;
+}
+
+.settings-section h2 {
+  font-size: 22px;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.toggle input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+
+.time-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.time-list ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.time-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 16px;
+}
+
+.time-list li.muted {
+  border: none;
+  background: none;
+  padding-left: 0;
+}
+
+.time-add {
+  display: flex;
+  gap: 12px;
+}
+
+.time-add input {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.time-add .secondary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.settings .actions {
+  margin-top: 8px;
+}
+
+.settings .actions .primary {
+  flex: 0 0 200px;
+}

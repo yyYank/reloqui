@@ -24,6 +24,7 @@ import { renderMarkdown } from "./markdown/renderMarkdown";
 import { ProjectsPage } from "./projects/ProjectsPage";
 import { parseRoute, type Route } from "./route";
 import { SchedulesPage } from "./schedules/SchedulesPage";
+import { SettingsPage } from "./settings/SettingsPage";
 
 const navItems: { route: Route; label: string; icon: LucideIcon }[] = [
   { route: "inbox", label: "Inbox", icon: InboxIcon },
@@ -164,25 +165,8 @@ export function App() {
       {route === "schedules" && <SchedulesPage />}
       {route === "history" && <HistoryPage />}
       {route === "projects" && <ProjectsPage />}
-      {route === "settings" && <ComingSoon route={route} />}
+      {route === "settings" && <SettingsPage />}
     </div>
-  );
-}
-
-const routeTitles: Record<Route, string> = {
-  inbox: "Inbox",
-  projects: "Projects",
-  schedules: "Schedules",
-  history: "History",
-  settings: "Settings",
-};
-
-function ComingSoon({ route }: { route: Route }) {
-  return (
-    <section className="panel coming-soon">
-      <h1>{routeTitles[route]}</h1>
-      <p className="muted">準備中です。</p>
-    </section>
   );
 }
 

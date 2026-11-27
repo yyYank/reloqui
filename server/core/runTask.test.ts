@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { withStatusInstruction } from "./outcome";
 import { JsonRunStore } from "./runStore";
 import { runTask } from "./runTask";
 
@@ -16,7 +17,7 @@ describe("runTask", () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  // タスクの指示文と作業フォルダがエージェントに渡り、成功するとsucceededと出力が記録されることを検証する
+  // タスクの指示文（結果の申告ルールつき）と作業フォルダがエージェントに渡り、成功するとsucceededと出力が記録されることを検証する
   it("エージェントが成功すると実行がsucceededになり出力が残る", async () => {
     const runStore = new JsonRunStore(join(dir, "runs.json"));
     const calls: unknown[] = [];
@@ -30,7 +31,7 @@ describe("runTask", () => {
       { runStore, agent },
     );
 
-    expect(calls).toEqual([{ prompt: "IssueとPRを確認して", options: { cwd: "/work" } }]);
+    expect(calls).toEqual([{ prompt: withStatusInstruction("IssueとPRを確認して"), options: { cwd: "/work" } }]);
     expect(await runStore.get(run.id)).toEqual({
       id: run.id,
       taskId: "task-1",

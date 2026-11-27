@@ -1,4 +1,5 @@
 import { stat } from "node:fs/promises";
+import { type Outcome, parseOutcome, stripStatusLine } from "./outcome";
 import type { JsonRunStore, Run } from "./runStore";
 import type { AgentName, JsonTaskStore, NewTask, Task } from "./taskStore";
 
@@ -6,7 +7,7 @@ const agentNames: AgentName[] = ["claude", "codex"];
 
 export type ScheduleEntry = Task & {
   agent: AgentName;
-  lastRun?: Pick<Run, "status" | "startedAt"> & { body?: string };
+  lastRun?: Pick<Run, "status" | "startedAt"> & { outcome?: Outcome; body?: string };
 };
 
 export async function listSchedules(taskStore: JsonTaskStore, runStore: JsonRunStore): Promise<ScheduleEntry[]> {
@@ -19,12 +20,23 @@ export async function listSchedules(taskStore: JsonTaskStore, runStore: JsonRunS
     entries.push({
       ...task,
       agent: task.agent ?? "claude",
-      ...(latest && {
-        lastRun: { status: latest.status, startedAt: latest.startedAt, body: latest.error ?? latest.output },
-      }),
+      ...(latest && { lastRun: toLastRun(latest) }),
     });
   }
   return entries;
+}
+
+function toLastRun(run: Run): ScheduleEntry["lastRun"] {
+  if (run.status === "succeeded") {
+    const output = run.output ?? "";
+    return {
+      status: run.status,
+      outcome: parseOutcome(output),
+      startedAt: run.startedAt,
+      body: stripStatusLine(output),
+    };
+  }
+  return { status: run.status, startedAt: run.startedAt, body: run.error };
 }
 
 function isTime(value: unknown): value is string {

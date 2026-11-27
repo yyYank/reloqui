@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type AppDeps, createApp } from "./app";
+import { withStatusInstruction } from "./core/outcome";
 import { JsonRunStore } from "./core/runStore";
 import { JsonTaskStore } from "./core/taskStore";
 
@@ -32,11 +33,13 @@ describe("app", () => {
     expect(await res.json()).toEqual({ status: "ok" });
   });
 
-  // 終わった実行がタスク名つき・新しい順で返り、失敗は要確認・成功は完了になることを検証する
+  // 終わった実行がタスク名つき・新しい順で返り、done と申告したものだけ完了、それ以外は要確認になることを検証する
   it("GET /api/inbox は終わった実行を新しい順に返す", async () => {
     const task = await taskStore.create({ title: "朝の棚卸し", prompt: "棚卸しして" });
     const succeeded = await runStore.start(task.id, new Date("2026-11-26T08:00:00.000Z"));
-    await runStore.succeed(succeeded.id, "順調です", new Date("2026-11-26T08:02:00.000Z"));
+    await runStore.succeed(succeeded.id, "順調です\nRELOQUI_STATUS: done", new Date("2026-11-26T08:02:00.000Z"));
+    const unclear = await runStore.start(task.id, new Date("2026-11-25T08:00:00.000Z"));
+    await runStore.succeed(unclear.id, "モードを指定してください", new Date("2026-11-25T08:01:00.000Z"));
     const failed = await runStore.start(task.id, new Date("2026-11-27T08:00:00.000Z"));
     await runStore.fail(failed.id, "CLIが異常終了した", new Date("2026-11-27T08:01:00.000Z"));
     await runStore.start(task.id, new Date("2026-11-27T09:00:00.000Z"));
@@ -59,6 +62,14 @@ describe("app", () => {
         body: "順調です",
         startedAt: "2026-11-26T08:00:00.000Z",
         finishedAt: "2026-11-26T08:02:00.000Z",
+      },
+      {
+        id: unclear.id,
+        title: "朝の棚卸し",
+        status: "needs-review",
+        body: "モードを指定してください",
+        startedAt: "2026-11-25T08:00:00.000Z",
+        finishedAt: "2026-11-25T08:01:00.000Z",
       },
     ]);
   });
@@ -94,7 +105,12 @@ describe("app", () => {
         schedule: "09:00",
         agent: "codex",
         cwd: dir,
-        lastRun: { status: "succeeded", startedAt: "2026-11-27T00:00:00.000Z", body: "同期しました" },
+        lastRun: {
+          status: "succeeded",
+          outcome: "needs-review",
+          startedAt: "2026-11-27T00:00:00.000Z",
+          body: "同期しました",
+        },
       },
     ]);
   });
@@ -185,7 +201,7 @@ describe("app", () => {
     await vi.waitFor(async () => {
       expect(await runStore.latestByTask(task.id)).toMatchObject({ status: "succeeded", output: "同期しました" });
     });
-    expect(prompts).toEqual(["同期して"]);
+    expect(prompts).toEqual([withStatusInstruction("同期して")]);
   });
 
   // 存在しない定期実行は今すぐ実行できないことを検証する

@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { withStatusInstruction } from "./outcome";
 import { runDueTasks } from "./runDueTasks";
 import { JsonRunStore } from "./runStore";
 import { JsonTaskStore } from "./taskStore";
@@ -35,7 +36,7 @@ describe("runDueTasks", () => {
     await runDueTasks({ taskStore, runStore, agents }, now);
     await runDueTasks({ taskStore, runStore, agents }, new Date(2026, 10, 27, 9, 31));
 
-    expect(prompts).toEqual(["棚卸しして"]);
+    expect(prompts).toEqual([withStatusInstruction("棚卸しして")]);
   });
 
   // タスクに指定したエージェントで実行され、未指定ならclaudeになることを検証する
@@ -58,6 +59,9 @@ describe("runDueTasks", () => {
 
     await runDueTasks({ taskStore, runStore, agents }, new Date(2026, 10, 27, 9, 30));
 
-    expect(calls).toEqual(["codex:同期して", "claude:棚卸しして"]);
+    expect(calls).toEqual([
+      `codex:${withStatusInstruction("同期して")}`,
+      `claude:${withStatusInstruction("棚卸しして")}`,
+    ]);
   });
 });

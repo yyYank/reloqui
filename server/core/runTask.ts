@@ -1,4 +1,5 @@
 import type { ExecOptions } from "./exec";
+import { withStatusInstruction } from "./outcome";
 import type { JsonRunStore, Run } from "./runStore";
 import type { Task } from "./taskStore";
 
@@ -17,7 +18,7 @@ export async function runTask(
 ): Promise<Run> {
   const run = await runStore.start(task.id, now);
   try {
-    const output = await agent(task.prompt, { cwd: task.cwd });
+    const output = await agent(withStatusInstruction(task.prompt), { cwd: task.cwd });
     await runStore.succeed(run.id, output);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

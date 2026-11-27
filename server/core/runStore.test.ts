@@ -1,0 +1,33 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { JsonRunStore } from "./runStore";
+
+describe("JsonRunStore", () => {
+  let dir: string;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), "reloqui-"));
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  // 実行を開始するとrunning状態で記録され、完了するとsucceededと出力が残ることを検証する
+  it("開始した実行を完了すると状態と出力が記録される", async () => {
+    const store = new JsonRunStore(join(dir, "runs.json"));
+
+    const run = await store.start("task-1");
+    expect(await store.get(run.id)).toEqual({ id: run.id, taskId: "task-1", status: "running" });
+
+    await store.succeed(run.id, "棚卸し結果");
+    expect(await store.get(run.id)).toEqual({
+      id: run.id,
+      taskId: "task-1",
+      status: "succeeded",
+      output: "棚卸し結果",
+    });
+  });
+});

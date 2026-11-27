@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type AppDeps, createApp } from "./app";
+import { continuationPrompt } from "./core/continuation";
 import { withStatusInstruction } from "./core/outcome";
 import { JsonRunStore } from "./core/runStore";
 import { JsonTaskStore } from "./core/taskStore";
@@ -226,5 +227,36 @@ describe("app", () => {
     expect(await (await app.request("/api/inbox")).json()).toEqual([]);
     expect(await runStore.get(run.id)).toMatchObject({ output: "同期しました", archivedAt: expect.any(String) });
     expect((await app.request("/api/inbox/missing/archive", { method: "POST" })).status).toBe(404);
+  });
+
+  // 前回の結果と追加の指示を添えて同じタスクをもう一度実行し、結果が同じタスクの実行として残ることを検証する
+  it("POST /api/inbox/:id/continue で続きを実行する", async () => {
+    const prompts: string[] = [];
+    agents.codex = async (prompt) => {
+      prompts.push(prompt);
+      return "変更しました\nRELOQUI_STATUS: done";
+    };
+    const app = createApp({ taskStore, runStore, agents });
+    const task = await taskStore.create({ title: "同期", prompt: "同期して", agent: "codex" });
+    const previous = await runStore.start(task.id, new Date("2026-11-27T00:00:00.000Z"));
+    await runStore.succeed(previous.id, "モードを指定してください\nRELOQUI_STATUS: needs-review");
+
+    const res = await app.request(`/api/inbox/${previous.id}/continue`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ instruction: "edit モードで進めて" }),
+    });
+
+    expect(res.status).toBe(202);
+    await vi.waitFor(async () => {
+      expect(await runStore.latestByTask(task.id)).toMatchObject({
+        status: "succeeded",
+        output: expect.stringContaining("変更しました"),
+      });
+    });
+    expect(prompts).toEqual([
+      withStatusInstruction(continuationPrompt("同期して", "モードを指定してください", "edit モードで進めて")),
+    ]);
+    expect((await app.request("/api/inbox/missing/continue", { method: "POST" })).status).toBe(404);
   });
 });

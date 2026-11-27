@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { listInbox } from "./core/inbox";
+import { continuationPrompt } from "./core/continuation";
+import { listInbox, runBody } from "./core/inbox";
 import type { JsonRunStore } from "./core/runStore";
 import { type Agent, runTask } from "./core/runTask";
 import { isDirectory, listSchedules, parseNewSchedule } from "./core/schedules";
@@ -70,6 +71,24 @@ export function createApp({ taskStore, runStore, agents }: AppDeps) {
     }
     await runStore.archive(run.id);
     return c.body(null, 204);
+  });
+
+  app.post("/inbox/:id/continue", async (c) => {
+    const previous = await runStore.get(c.req.param("id"));
+    const task = previous && (await taskStore.get(previous.taskId));
+    if (!previous || !task) {
+      return c.json({ error: "not found" }, 404);
+    }
+    const { instruction } = ((await c.req.json().catch(() => ({}))) ?? {}) as { instruction?: unknown };
+    const prompt = continuationPrompt(
+      task.prompt,
+      runBody(previous),
+      typeof instruction === "string" && instruction.trim() !== "" ? instruction.trim() : undefined,
+    );
+    runTask({ ...task, prompt }, { runStore, agent: agents[task.agent ?? "claude"] }).catch((error) => {
+      console.error("continue failed", error);
+    });
+    return c.body(null, 202);
   });
 
   return app;

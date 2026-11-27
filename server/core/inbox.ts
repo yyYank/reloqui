@@ -1,6 +1,11 @@
 import { parseOutcome, stripStatusLine } from "./outcome";
-import type { JsonRunStore } from "./runStore";
+import type { JsonRunStore, Run } from "./runStore";
 import type { JsonTaskStore } from "./taskStore";
+
+// 人間に見せる実行の本文。成功なら申告の行を除いた出力、失敗ならエラー
+export function runBody(run: Run): string {
+  return run.status === "succeeded" ? stripStatusLine(run.output ?? "") : (run.error ?? "");
+}
 
 export type InboxEntry = {
   id: string;
@@ -23,7 +28,7 @@ export async function listInbox(taskStore: JsonTaskStore, runStore: JsonRunStore
       id: run.id,
       title: tasks.find((task) => task.id === run.taskId)?.title ?? "削除されたタスク",
       status: run.status === "succeeded" ? parseOutcome(run.output ?? "") : "needs-review",
-      body: run.status === "succeeded" ? stripStatusLine(run.output ?? "") : (run.error ?? ""),
+      body: runBody(run),
       startedAt: run.startedAt,
       finishedAt: run.finishedAt,
     });

@@ -1,3 +1,4 @@
+import { stat } from "node:fs/promises";
 import type { JsonRunStore, Run } from "./runStore";
 import type { AgentName, JsonTaskStore, NewTask, Task } from "./taskStore";
 
@@ -35,7 +36,7 @@ function isFilled(value: unknown): value is string {
 
 export function parseNewSchedule(body: unknown): NewTask | undefined {
   const { title, prompt, schedule, agent, cwd } = (body ?? {}) as Record<string, unknown>;
-  if (!isFilled(title) || !isFilled(prompt) || !isTime(schedule)) {
+  if (!isFilled(title) || !isFilled(prompt) || !isTime(schedule) || !isFilled(cwd)) {
     return undefined;
   }
   if (!agentNames.includes(agent as AgentName)) {
@@ -46,6 +47,10 @@ export function parseNewSchedule(body: unknown): NewTask | undefined {
     prompt,
     schedule,
     agent: agent as AgentName,
-    ...(isFilled(cwd) && { cwd }),
+    cwd,
   };
+}
+
+export async function isDirectory(path: string | undefined): Promise<boolean> {
+  return path !== undefined && (await stat(path).catch(() => undefined))?.isDirectory() === true;
 }

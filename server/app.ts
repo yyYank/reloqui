@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { listInbox } from "./core/inbox";
 import type { JsonRunStore } from "./core/runStore";
 import { type Agent, runTask } from "./core/runTask";
-import { listSchedules, parseNewSchedule } from "./core/schedules";
+import { isDirectory, listSchedules, parseNewSchedule } from "./core/schedules";
 import type { AgentName, JsonTaskStore } from "./core/taskStore";
 
 export type AppDeps = {
@@ -11,7 +11,8 @@ export type AppDeps = {
   agents: Record<AgentName, Agent>;
 };
 
-const invalidScheduleMessage = "title, prompt, schedule(HH:MM), agent(claude|codex) を正しく指定してください";
+const invalidScheduleMessage = "名前・指示文・時刻(HH:MM)・エージェント・作業フォルダを正しく指定してください";
+const missingFolderMessage = "作業フォルダが見つかりません";
 
 export function createApp({ taskStore, runStore, agents }: AppDeps) {
   const app = new Hono().basePath("/api");
@@ -27,6 +28,9 @@ export function createApp({ taskStore, runStore, agents }: AppDeps) {
     if (!input) {
       return c.json({ error: invalidScheduleMessage }, 400);
     }
+    if (!(await isDirectory(input.cwd))) {
+      return c.json({ error: missingFolderMessage }, 400);
+    }
     return c.json(await taskStore.create(input), 201);
   });
 
@@ -34,6 +38,9 @@ export function createApp({ taskStore, runStore, agents }: AppDeps) {
     const input = parseNewSchedule(await c.req.json().catch(() => undefined));
     if (!input) {
       return c.json({ error: invalidScheduleMessage }, 400);
+    }
+    if (!(await isDirectory(input.cwd))) {
+      return c.json({ error: missingFolderMessage }, 400);
     }
     const updated = await taskStore.update(c.req.param("id"), input);
     return updated ? c.json(updated) : c.json({ error: "not found" }, 404);

@@ -75,7 +75,7 @@ describe("app", () => {
         prompt: "NotionのタスクとPR・Issueを同期して",
         schedule: "09:00",
         agent: "codex",
-        cwd: "/work",
+        cwd: dir,
       }),
     });
     expect(created.status).toBe(201);
@@ -93,7 +93,7 @@ describe("app", () => {
         prompt: "NotionのタスクとPR・Issueを同期して",
         schedule: "09:00",
         agent: "codex",
-        cwd: "/work",
+        cwd: dir,
         lastRun: { status: "succeeded", startedAt: "2026-11-27T00:00:00.000Z" },
       },
     ]);
@@ -112,7 +112,11 @@ describe("app", () => {
     expect((await post({ title: "a", prompt: "b", schedule: "25:00", agent: "codex" })).status).toBe(400);
     expect((await post({ title: "a", prompt: "b", schedule: "9:00", agent: "codex" })).status).toBe(400);
     expect((await post({ title: "a", prompt: "b", schedule: "09:00", agent: "gpt" })).status).toBe(400);
-    expect((await post({ title: "", prompt: "b", schedule: "09:00", agent: "codex" })).status).toBe(400);
+    expect((await post({ title: "", prompt: "b", schedule: "09:00", agent: "codex", cwd: dir })).status).toBe(400);
+    expect((await post({ title: "a", prompt: "b", schedule: "09:00", agent: "codex" })).status).toBe(400);
+    expect(
+      (await post({ title: "a", prompt: "b", schedule: "09:00", agent: "codex", cwd: join(dir, "missing") })).status,
+    ).toBe(400);
     expect(await taskStore.list()).toEqual([]);
   });
 
@@ -120,7 +124,7 @@ describe("app", () => {
   it("PUT /api/schedules/:id で定期実行を更新する", async () => {
     const app = createApp({ taskStore, runStore, agents });
     const task = await taskStore.create({ title: "同期", prompt: "同期して", schedule: "09:00", agent: "codex" });
-    const body = { title: "Notion看板の同期", prompt: "看板を同期して", schedule: "10:30", agent: "claude" };
+    const body = { title: "Notion看板の同期", prompt: "看板を同期して", schedule: "10:30", agent: "claude", cwd: dir };
 
     const res = await app.request(`/api/schedules/${task.id}`, {
       method: "PUT",
@@ -144,7 +148,9 @@ describe("app", () => {
       });
 
     expect((await put(task.id, { title: "a", prompt: "b", schedule: "25:00", agent: "codex" })).status).toBe(400);
-    expect((await put("missing", { title: "a", prompt: "b", schedule: "09:00", agent: "codex" })).status).toBe(404);
+    expect(
+      (await put("missing", { title: "a", prompt: "b", schedule: "09:00", agent: "codex", cwd: dir })).status,
+    ).toBe(404);
     expect(await taskStore.get(task.id)).toEqual(task);
   });
 

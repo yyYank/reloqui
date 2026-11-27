@@ -20,3 +20,27 @@ describe("isDue", () => {
     expect(isDue("09:00", new Date(2026, 10, 27, 9, 1), now)).toBe(false);
   });
 });
+
+describe("isDue（毎週・毎月）", () => {
+  // 2026-11-27 は金曜日
+  const friday = new Date(2026, 10, 27, 9, 30);
+
+  // 毎週は指定した曜日だけ実行することを検証する
+  it("毎週は指定した曜日だけ true", () => {
+    expect(isDue("09:00", undefined, friday, { type: "weekly", weekday: 5 })).toBe(true);
+    expect(isDue("09:00", undefined, friday, { type: "weekly", weekday: 1 })).toBe(false);
+  });
+
+  // 毎月は指定した日にちだけ実行することを検証する
+  it("毎月は指定した日にちだけ true", () => {
+    expect(isDue("09:00", undefined, friday, { type: "monthly", day: 27 })).toBe(true);
+    expect(isDue("09:00", undefined, friday, { type: "monthly", day: 1 })).toBe(false);
+  });
+
+  // その月にない日にちを指定したときは月末に実行することを検証する
+  it("毎月31日は30日までの月なら月末に実行する", () => {
+    const novemberEnd = new Date(2026, 10, 30, 9, 30);
+    expect(isDue("09:00", undefined, novemberEnd, { type: "monthly", day: 31 })).toBe(true);
+    expect(isDue("09:00", undefined, new Date(2026, 10, 29, 9, 30), { type: "monthly", day: 31 })).toBe(false);
+  });
+});

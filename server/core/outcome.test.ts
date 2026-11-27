@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { parseOutcome, stripStatusLine, withStatusInstruction } from "./outcome";
+
+describe("outcome", () => {
+  // 指示文の後ろに、質問せず進めて最後の行で結果を申告するよう付け足すことを検証する
+  it("指示文に結果の申告ルールを付け足す", () => {
+    const prompt = withStatusInstruction("同期して");
+
+    expect(prompt.startsWith("同期して\n")).toBe(true);
+    expect(prompt).toContain("RELOQUI_STATUS: done");
+    expect(prompt).toContain("RELOQUI_STATUS: needs-review");
+  });
+
+  // 最後の行の申告が done のときだけ完了とし、それ以外は要確認にすることを検証する
+  it("最後の行の申告から結果を判定する", () => {
+    expect(parseOutcome("3件を変更しました\nRELOQUI_STATUS: done\n")).toBe("done");
+    expect(parseOutcome("判断が必要です\nRELOQUI_STATUS: needs-review")).toBe("needs-review");
+    expect(parseOutcome("モードを指定してください")).toBe("needs-review");
+    expect(parseOutcome("RELOQUI_STATUS: done\n追加の説明")).toBe("needs-review");
+  });
+
+  // 画面に出すときは申告の行を取り除くことを検証する
+  it("申告の行を取り除く", () => {
+    expect(stripStatusLine("3件を変更しました\nRELOQUI_STATUS: done\n")).toBe("3件を変更しました");
+    expect(stripStatusLine("申告なし")).toBe("申告なし");
+  });
+});

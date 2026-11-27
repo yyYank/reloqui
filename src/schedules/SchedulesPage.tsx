@@ -1,6 +1,7 @@
 import { Calendar, Copy, Play, Plus, Save, Trash2, X } from "lucide-react";
 import { type SubmitEvent, useEffect, useState } from "react";
 import { renderMarkdown } from "../markdown/renderMarkdown";
+import { folderChoice, type ProjectOption } from "./folderChoice";
 import { lastRunLabel } from "./lastRunLabel";
 import { type Repeat, repeatLabel, weekdayNames } from "./repeatLabel";
 import { type AgentName, duplicateForm, emptyForm, type ScheduleEntry, toForm } from "./scheduleForm";
@@ -20,6 +21,18 @@ export function SchedulesPage() {
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState<string>();
   const [editingId, setEditingId] = useState<string>();
+  const [projects, setProjects] = useState<ProjectOption[]>([]);
+  // 登録済みのパスと同じでも、直接入力を選んだら入力欄を出したままにする
+  const [customFolder, setCustomFolder] = useState(false);
+  const selectedFolder = customFolder ? "custom" : folderChoice(form.cwd, projects);
+
+  const chooseFolder = (value: string) => {
+    const project = projects.find((p) => p.id === value);
+    setCustomFolder(!project);
+    if (project) {
+      setForm({ ...form, cwd: project.path });
+    }
+  };
   const [notice, setNotice] = useState<string>();
   const now = new Date();
 
@@ -31,6 +44,13 @@ export function SchedulesPage() {
 
   // 実行中の状態や結果が変わるので、定期的に取り直す
   useEffect(() => {
+    fetch("/api/projects")
+      .then((res) => res.json())
+      .then(setProjects)
+      .catch(() => setProjects([]));
+  }, []);
+
+  useEffect(() => {
     load();
     const timer = setInterval(load, 30_000);
     return () => clearInterval(timer);
@@ -40,6 +60,7 @@ export function SchedulesPage() {
 
   const startEdit = (entry: ScheduleEntry) => {
     setEditingId(entry.id);
+    setCustomFolder(false);
     setForm(toForm(entry));
     setError(undefined);
     setNotice(undefined);
@@ -47,6 +68,7 @@ export function SchedulesPage() {
 
   const reset = () => {
     setEditingId(undefined);
+    setCustomFolder(false);
     setForm(emptyForm);
     setError(undefined);
     setNotice(undefined);
@@ -215,13 +237,26 @@ export function SchedulesPage() {
             </label>
           </div>
           <label>
-            作業フォルダ（プロジェクトのパス）
-            <input
-              value={form.cwd}
-              onChange={(e) => setForm({ ...form, cwd: e.target.value })}
-              placeholder="/Users/you/ghq/github.com/you/project"
-            />
+            作業フォルダ
+            <select value={selectedFolder} onChange={(e) => chooseFolder(e.target.value)}>
+              {projects.map((project) => (
+                <option key={project.id} value={project.id}>
+                  {project.name}（{project.path}）
+                </option>
+              ))}
+              <option value="custom">パスを直接入力</option>
+            </select>
           </label>
+          {selectedFolder === "custom" && (
+            <label>
+              パス
+              <input
+                value={form.cwd}
+                onChange={(e) => setForm({ ...form, cwd: e.target.value })}
+                placeholder="/Users/you/ghq/github.com/you/project"
+              />
+            </label>
+          )}
           {error && <p className="form-error">{error}</p>}
           {notice && <p className="form-notice">{notice}</p>}
           <div className="actions">

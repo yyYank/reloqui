@@ -336,4 +336,47 @@ describe("app", () => {
       { type: "monthly", day: 31 },
     ]);
   });
+
+  // プロジェクトを登録すると一覧に出て、そのパスを使う定期実行の件数がつくことを検証する
+  it("POST /api/projects で登録したプロジェクトが GET /api/projects に出る", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, agents });
+    await taskStore.create({ title: "同期", prompt: "同期して", schedule: "09:00", cwd: dir });
+    await taskStore.create({ title: "別", prompt: "別", schedule: "09:00", cwd: "/elsewhere" });
+    const post = (body: unknown) =>
+      app.request("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+    const created = await post({ name: "reloqui", path: dir });
+    expect(created.status).toBe(201);
+    const project = await created.json();
+    expect((await post({ name: "", path: dir })).status).toBe(400);
+    expect((await post({ name: "missing", path: join(dir, "missing") })).status).toBe(400);
+
+    expect(await (await app.request("/api/projects")).json()).toEqual([
+      { id: project.id, name: "reloqui", path: dir, scheduleCount: 1 },
+    ]);
+  });
+
+  // プロジェクトを更新・削除でき、存在しないIDは 404 になることを検証する
+  it("PUT・DELETE /api/projects/:id でプロジェクトを更新・削除する", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, agents });
+    const project = await projectStore.create({ name: "reloqui", path: dir });
+    const put = (id: string, body: unknown) =>
+      app.request(`/api/projects/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+    expect((await put(project.id, { name: "reloqui本体", path: dir })).status).toBe(200);
+    expect(await projectStore.list()).toEqual([{ id: project.id, name: "reloqui本体", path: dir }]);
+    expect((await put("missing", { name: "a", path: dir })).status).toBe(404);
+
+    expect((await app.request(`/api/projects/${project.id}`, { method: "DELETE" })).status).toBe(204);
+    expect(await projectStore.list()).toEqual([]);
+    expect((await app.request(`/api/projects/${project.id}`, { method: "DELETE" })).status).toBe(404);
+  });
 });

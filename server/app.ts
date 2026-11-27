@@ -3,6 +3,7 @@ import { continuationPrompt } from "./core/continuation";
 import { listHistory } from "./core/history";
 import { listInbox, runBody } from "./core/inbox";
 import type { JsonProjectStore } from "./core/projectStore";
+import { listProjects, parseNewProject } from "./core/projects";
 import type { JsonRunStore } from "./core/runStore";
 import { type Agent, runTask } from "./core/runTask";
 import { isDirectory, listSchedules, parseNewSchedule } from "./core/schedules";
@@ -17,8 +18,9 @@ export type AppDeps = {
 
 const invalidScheduleMessage = "名前・指示文・時刻(HH:MM)・エージェント・作業フォルダを正しく指定してください";
 const missingFolderMessage = "作業フォルダが見つかりません";
+const invalidProjectMessage = "名前とパスを指定してください";
 
-export function createApp({ taskStore, runStore, agents }: AppDeps) {
+export function createApp({ taskStore, runStore, projectStore, agents }: AppDeps) {
   const app = new Hono().basePath("/api");
 
   app.get("/health", (c) => c.json({ status: "ok" }));
@@ -95,6 +97,36 @@ export function createApp({ taskStore, runStore, agents }: AppDeps) {
   });
 
   app.get("/history", async (c) => c.json(await listHistory(taskStore, runStore)));
+
+  app.get("/projects", async (c) => c.json(await listProjects(projectStore, taskStore)));
+
+  app.post("/projects", async (c) => {
+    const input = parseNewProject(await c.req.json().catch(() => undefined));
+    if (!input) {
+      return c.json({ error: invalidProjectMessage }, 400);
+    }
+    if (!(await isDirectory(input.path))) {
+      return c.json({ error: missingFolderMessage }, 400);
+    }
+    return c.json(await projectStore.create(input), 201);
+  });
+
+  app.put("/projects/:id", async (c) => {
+    const input = parseNewProject(await c.req.json().catch(() => undefined));
+    if (!input) {
+      return c.json({ error: invalidProjectMessage }, 400);
+    }
+    if (!(await isDirectory(input.path))) {
+      return c.json({ error: missingFolderMessage }, 400);
+    }
+    const updated = await projectStore.update(c.req.param("id"), input);
+    return updated ? c.json(updated) : c.json({ error: "not found" }, 404);
+  });
+
+  // プロジェクトを消しても、定期実行はパスを持っているのでそのまま動く
+  app.delete("/projects/:id", async (c) =>
+    (await projectStore.delete(c.req.param("id"))) ? c.body(null, 204) : c.json({ error: "not found" }, 404),
+  );
 
   return app;
 }

@@ -20,6 +20,7 @@ import { formatInboxTime } from "./inbox/formatInboxTime";
 import { type ApiInboxEntry, fromApi } from "./inbox/fromApi";
 import type { InboxItem, InboxKind, InboxStatus } from "./inbox/types";
 import { renderMarkdown } from "./markdown/renderMarkdown";
+import { ProjectsPage } from "./projects/ProjectsPage";
 import { parseRoute, type Route } from "./route";
 import { SchedulesPage } from "./schedules/SchedulesPage";
 
@@ -160,7 +161,8 @@ export function App() {
       {route === "inbox" && <InboxPage items={items} reload={reload} />}
       {route === "schedules" && <SchedulesPage />}
       {route === "history" && <HistoryPage />}
-      {(route === "projects" || route === "settings") && <ComingSoon route={route} />}
+      {route === "projects" && <ProjectsPage />}
+      {route === "settings" && <ComingSoon route={route} />}
     </div>
   );
 }

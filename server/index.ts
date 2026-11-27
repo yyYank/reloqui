@@ -18,6 +18,11 @@ const deps = {
   agents: { claude: createClaudeAgent(), codex: createCodexAgent() },
 };
 
+const interrupted = await deps.runStore.failRunning("サーバーの再起動で中断されました");
+if (interrupted > 0) {
+  console.error(`[reloqui] 実行中だった ${interrupted} 件を中断として記録しました`);
+}
+
 // 前回の実行が終わる前に次を始めると JSON の読み書きが競合するので、重ねて動かさない
 let ticking = false;
 setInterval(async () => {

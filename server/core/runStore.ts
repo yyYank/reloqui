@@ -32,6 +32,20 @@ export class JsonRunStore {
     await this.update(id, { status: "failed", finishedAt: now.toISOString(), error });
   }
 
+  // サーバーが止まると実行中の結果を受け取れないので、起動時に中断として片付ける
+  async failRunning(error: string, now = new Date()): Promise<number> {
+    const runs = await this.list();
+    const running = runs.filter((run) => run.status === "running");
+    if (running.length > 0) {
+      await this.save(
+        runs.map((run) =>
+          run.status === "running" ? { ...run, status: "failed", finishedAt: now.toISOString(), error } : run,
+        ),
+      );
+    }
+    return running.length;
+  }
+
   async archive(id: string, now = new Date()): Promise<void> {
     await this.update(id, { archivedAt: now.toISOString() });
   }

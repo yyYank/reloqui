@@ -61,4 +61,22 @@ describe("JsonRunStore", () => {
       error: "CLIが異常終了した",
     });
   });
+
+  // 実行中のまま残った記録だけを、中断の理由つきで失敗にすることを検証する
+  it("実行中の記録をまとめて失敗にする", async () => {
+    const store = new JsonRunStore(join(dir, "runs.json"));
+    const running = await store.start("task-1");
+    const done = await store.start("task-2");
+    await store.succeed(done.id, "ok");
+
+    const count = await store.failRunning("サーバーの再起動で中断されました", new Date("2026-11-27T09:00:00.000Z"));
+
+    expect(count).toBe(1);
+    expect(await store.get(running.id)).toMatchObject({
+      status: "failed",
+      error: "サーバーの再起動で中断されました",
+      finishedAt: "2026-11-27T09:00:00.000Z",
+    });
+    expect(await store.get(done.id)).toMatchObject({ status: "succeeded", output: "ok" });
+  });
 });

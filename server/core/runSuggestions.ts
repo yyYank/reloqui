@@ -1,0 +1,75 @@
+import type { Exec } from "./exec";
+import { runBody } from "./inbox";
+import { parseOutcome } from "./outcome";
+import type { JsonProjectStore } from "./projectStore";
+import type { JsonRunStore, Run } from "./runStore";
+import type { Agent } from "./runTask";
+import { isDue } from "./schedule";
+import type { JsonSettingsStore } from "./settingsStore";
+import { collectProjectState, type RecentRun, suggestionPrompt } from "./suggestionContext";
+import type { JsonSuggestionStore } from "./suggestionStore";
+import { parseSuggestions } from "./suggestions";
+import type { JsonTaskStore } from "./taskStore";
+
+// 提案を作る実行は、ふつうのタスクと区別するためにこの ID で記録する
+export const SUGGEST_TASK_ID = "reloqui:suggest";
+
+const maxRecentRuns = 10;
+
+export type RunSuggestionsDeps = {
+  settingsStore: JsonSettingsStore;
+  projectStore: JsonProjectStore;
+  taskStore: JsonTaskStore;
+  runStore: JsonRunStore;
+  suggestionStore: JsonSuggestionStore;
+  exec: Exec;
+  agent: Agent;
+  logError?: (message: string) => void;
+};
+
+function needsAttention(run: Run): boolean {
+  if (run.taskId === SUGGEST_TASK_ID || run.archivedAt) {
+    return false;
+  }
+  return run.status === "failed" || (run.status === "succeeded" && parseOutcome(run.output ?? "") === "needs-review");
+}
+
+async function recentRuns({ taskStore, runStore }: RunSuggestionsDeps): Promise<RecentRun[]> {
+  const tasks = await taskStore.list();
+  return (await runStore.list())
+    .filter(needsAttention)
+    .slice(-maxRecentRuns)
+    .reverse()
+    .map((run) => ({
+      title: tasks.find((task) => task.id === run.taskId)?.title ?? "削除されたタスク",
+      state: run.status === "failed" ? "失敗" : "要確認",
+      body: runBody(run),
+    }));
+}
+
+export async function runSuggestions(deps: RunSuggestionsDeps, now: Date): Promise<void> {
+  const { settingsStore, projectStore, runStore, suggestionStore, exec, agent, logError = console.error } = deps;
+  const { suggestions } = await settingsStore.get();
+  const projects = await projectStore.list();
+  if (!suggestions.enabled || projects.length === 0) {
+    return;
+  }
+  const latest = await runStore.latestByTask(SUGGEST_TASK_ID);
+  const lastRunAt = latest ? new Date(latest.startedAt) : undefined;
+  if (!suggestions.times.some((time) => isDue(time, lastRunAt, now))) {
+    return;
+  }
+
+  const run = await runStore.start(SUGGEST_TASK_ID, now);
+  try {
+    const states = await Promise.all(projects.map((project) => collectProjectState(project, exec)));
+    // codex は信頼されたフォルダ（git リポジトリ）でないと動かないので、最初のプロジェクトで動かす
+    const output = await agent(suggestionPrompt(states, await recentRuns(deps)), { cwd: projects[0].path });
+    await runStore.succeed(run.id, output);
+    await suggestionStore.addMany(parseSuggestions(output, projects), run.id);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    logError(`[reloqui] 次の一手の提案に失敗しました (run ${run.id})\n${message}`);
+    await runStore.fail(run.id, message);
+  }
+}

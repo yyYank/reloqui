@@ -59,4 +59,57 @@ describe("app", () => {
       },
     ]);
   });
+
+  // 定期実行を登録すると一覧に出て、前回の実行状況もつくことを検証する
+  it("POST /api/schedules で登録した定期実行が GET /api/schedules に出る", async () => {
+    const app = createApp({ taskStore, runStore });
+
+    const created = await app.request("/api/schedules", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: "Notion看板の同期",
+        prompt: "NotionのタスクとPR・Issueを同期して",
+        schedule: "09:00",
+        agent: "codex",
+        cwd: "/work",
+      }),
+    });
+    expect(created.status).toBe(201);
+    const task = await created.json();
+    await taskStore.create({ title: "手動タスク", prompt: "手動で実行する" });
+    const run = await runStore.start(task.id, new Date("2026-11-27T00:00:00.000Z"));
+    await runStore.succeed(run.id, "同期しました", new Date("2026-11-27T00:03:00.000Z"));
+
+    const res = await app.request("/api/schedules");
+
+    expect(await res.json()).toEqual([
+      {
+        id: task.id,
+        title: "Notion看板の同期",
+        prompt: "NotionのタスクとPR・Issueを同期して",
+        schedule: "09:00",
+        agent: "codex",
+        cwd: "/work",
+        lastRun: { status: "succeeded", startedAt: "2026-11-27T00:00:00.000Z" },
+      },
+    ]);
+  });
+
+  // 時刻やエージェントが正しくない登録は 400 で断ることを検証する
+  it("POST /api/schedules は不正な入力を 400 にする", async () => {
+    const app = createApp({ taskStore, runStore });
+    const post = (body: unknown) =>
+      app.request("/api/schedules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+    expect((await post({ title: "a", prompt: "b", schedule: "25:00", agent: "codex" })).status).toBe(400);
+    expect((await post({ title: "a", prompt: "b", schedule: "9:00", agent: "codex" })).status).toBe(400);
+    expect((await post({ title: "a", prompt: "b", schedule: "09:00", agent: "gpt" })).status).toBe(400);
+    expect((await post({ title: "", prompt: "b", schedule: "09:00", agent: "codex" })).status).toBe(400);
+    expect(await taskStore.list()).toEqual([]);
+  });
 });

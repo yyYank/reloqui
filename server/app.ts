@@ -5,6 +5,7 @@ import { listInbox, runBody } from "./core/inbox";
 import type { JsonProjectStore } from "./core/projectStore";
 import { listProjects, parseNewProject } from "./core/projects";
 import type { JsonRunStore } from "./core/runStore";
+import type { JsonSettingsStore } from "./core/settingsStore";
 import { type Agent, runTask } from "./core/runTask";
 import { isDirectory, listSchedules, parseNewSchedule } from "./core/schedules";
 import type { AgentName, JsonTaskStore } from "./core/taskStore";
@@ -13,6 +14,7 @@ export type AppDeps = {
   taskStore: JsonTaskStore;
   runStore: JsonRunStore;
   projectStore: JsonProjectStore;
+  settingsStore: JsonSettingsStore;
   agents: Record<AgentName, Agent>;
 };
 

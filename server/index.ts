@@ -7,6 +7,7 @@ import { createCodexAgent } from "./core/codexAgent";
 import { runDueTasks } from "./core/runDueTasks";
 import { JsonProjectStore } from "./core/projectStore";
 import { JsonRunStore } from "./core/runStore";
+import { JsonSettingsStore } from "./core/settingsStore";
 import { JsonTaskStore } from "./core/taskStore";
 
 const port = 13100;
@@ -17,6 +18,7 @@ const deps = {
   taskStore: new JsonTaskStore(join(dataDir, "tasks.json")),
   runStore: new JsonRunStore(join(dataDir, "runs.json")),
   projectStore: new JsonProjectStore(join(dataDir, "projects.json")),
+  settingsStore: new JsonSettingsStore(join(dataDir, "settings.json")),
   agents: { claude: createClaudeAgent(), codex: createCodexAgent() },
 };
 

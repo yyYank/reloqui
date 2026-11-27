@@ -7,6 +7,7 @@ import { continuationPrompt } from "./core/continuation";
 import { withStatusInstruction } from "./core/outcome";
 import { JsonProjectStore } from "./core/projectStore";
 import { JsonRunStore } from "./core/runStore";
+import { JsonSettingsStore } from "./core/settingsStore";
 import { JsonTaskStore } from "./core/taskStore";
 
 describe("app", () => {
@@ -14,6 +15,7 @@ describe("app", () => {
   let taskStore: JsonTaskStore;
   let runStore: JsonRunStore;
   let projectStore: JsonProjectStore;
+  let settingsStore: JsonSettingsStore;
   let agents: AppDeps["agents"];
 
   beforeEach(async () => {
@@ -21,6 +23,7 @@ describe("app", () => {
     taskStore = new JsonTaskStore(join(dir, "tasks.json"));
     runStore = new JsonRunStore(join(dir, "runs.json"));
     projectStore = new JsonProjectStore(join(dir, "projects.json"));
+    settingsStore = new JsonSettingsStore(join(dir, "settings.json"));
     const agent = async () => "ok";
     agents = { claude: agent, codex: agent };
   });
@@ -31,7 +34,7 @@ describe("app", () => {
 
   // ヘルスチェックAPIが起動確認用のstatusを返すことを検証する
   it("GET /api/health は status ok を返す", async () => {
-    const res = await createApp({ taskStore, runStore, projectStore, agents }).request("/api/health");
+    const res = await createApp({ taskStore, runStore, projectStore, settingsStore, agents }).request("/api/health");
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ status: "ok" });
@@ -48,7 +51,7 @@ describe("app", () => {
     await runStore.fail(failed.id, "CLIが異常終了した", new Date("2026-11-27T08:01:00.000Z"));
     await runStore.start(task.id, new Date("2026-11-27T09:00:00.000Z"));
 
-    const res = await createApp({ taskStore, runStore, projectStore, agents }).request("/api/inbox");
+    const res = await createApp({ taskStore, runStore, projectStore, settingsStore, agents }).request("/api/inbox");
 
     expect(await res.json()).toEqual([
       {
@@ -80,7 +83,7 @@ describe("app", () => {
 
   // 定期実行を登録すると一覧に出て、前回の実行状況と結果（失敗ならエラー）もつくことを検証する
   it("POST /api/schedules で登録した定期実行が GET /api/schedules に出る", async () => {
-    const app = createApp({ taskStore, runStore, projectStore, agents });
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, agents });
 
     const created = await app.request("/api/schedules", {
       method: "POST",
@@ -122,7 +125,7 @@ describe("app", () => {
 
   // 時刻やエージェントが正しくない登録は 400 で断ることを検証する
   it("POST /api/schedules は不正な入力を 400 にする", async () => {
-    const app = createApp({ taskStore, runStore, projectStore, agents });
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, agents });
     const post = (body: unknown) =>
       app.request("/api/schedules", {
         method: "POST",
@@ -143,7 +146,7 @@ describe("app", () => {
 
   // 登録済みの定期実行を PUT で更新できることを検証する
   it("PUT /api/schedules/:id で定期実行を更新する", async () => {
-    const app = createApp({ taskStore, runStore, projectStore, agents });
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, agents });
     const task = await taskStore.create({ title: "同期", prompt: "同期して", schedule: "09:00", agent: "codex" });
     const body = { title: "Notion看板の同期", prompt: "看板を同期して", schedule: "10:30", agent: "claude", cwd: dir };
 
@@ -159,7 +162,7 @@ describe("app", () => {
 
   // 不正な入力や存在しない定期実行の更新は断ることを検証する
   it("PUT /api/schedules/:id は不正な入力を 400、存在しないIDを 404 にする", async () => {
-    const app = createApp({ taskStore, runStore, projectStore, agents });
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, agents });
     const task = await taskStore.create({ title: "同期", prompt: "同期して", schedule: "09:00", agent: "codex" });
     const put = (id: string, body: unknown) =>
       app.request(`/api/schedules/${id}`, {
@@ -177,7 +180,7 @@ describe("app", () => {
 
   // 定期実行を削除しても、過去の実行結果は Inbox に残ることを検証する
   it("DELETE /api/schedules/:id で定期実行を削除し、実行結果は残す", async () => {
-    const app = createApp({ taskStore, runStore, projectStore, agents });
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, agents });
     const task = await taskStore.create({ title: "同期", prompt: "同期して", schedule: "09:00", agent: "codex" });
     const run = await runStore.start(task.id);
     await runStore.succeed(run.id, "同期しました");
@@ -197,7 +200,7 @@ describe("app", () => {
       prompts.push(prompt);
       return "同期しました";
     };
-    const app = createApp({ taskStore, runStore, projectStore, agents });
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, agents });
     const task = await taskStore.create({ title: "同期", prompt: "同期して", schedule: "09:00", agent: "codex" });
 
     const res = await app.request(`/api/schedules/${task.id}/run`, { method: "POST" });
@@ -211,16 +214,19 @@ describe("app", () => {
 
   // 存在しない定期実行は今すぐ実行できないことを検証する
   it("POST /api/schedules/:id/run は存在しないIDを 404 にする", async () => {
-    const res = await createApp({ taskStore, runStore, projectStore, agents }).request("/api/schedules/missing/run", {
-      method: "POST",
-    });
+    const res = await createApp({ taskStore, runStore, projectStore, settingsStore, agents }).request(
+      "/api/schedules/missing/run",
+      {
+        method: "POST",
+      },
+    );
 
     expect(res.status).toBe(404);
   });
 
   // アーカイブした項目は Inbox から消え、実行の記録は残ることを検証する
   it("POST /api/inbox/:id/archive でInboxから外す", async () => {
-    const app = createApp({ taskStore, runStore, projectStore, agents });
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, agents });
     const task = await taskStore.create({ title: "同期", prompt: "同期して" });
     const run = await runStore.start(task.id);
     await runStore.succeed(run.id, "同期しました");
@@ -240,7 +246,7 @@ describe("app", () => {
       prompts.push(prompt);
       return "変更しました\nRELOQUI_STATUS: done";
     };
-    const app = createApp({ taskStore, runStore, projectStore, agents });
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, agents });
     const task = await taskStore.create({ title: "同期", prompt: "同期して", agent: "codex" });
     const previous = await runStore.start(task.id, new Date("2026-11-27T00:00:00.000Z"));
     await runStore.succeed(previous.id, "モードを指定してください\nRELOQUI_STATUS: needs-review");
@@ -266,7 +272,7 @@ describe("app", () => {
 
   // アーカイブ済みや実行中も含め、すべての実行が開始の新しい順に状態つきで返ることを検証する
   it("GET /api/history はすべての実行を新しい順に返す", async () => {
-    const app = createApp({ taskStore, runStore, projectStore, agents });
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, agents });
     const task = await taskStore.create({ title: "同期", prompt: "同期して" });
     const done = await runStore.start(task.id, new Date("2026-11-25T08:00:00.000Z"));
     await runStore.succeed(done.id, "同期しました\nRELOQUI_STATUS: done", new Date("2026-11-25T08:02:00.000Z"));
@@ -309,7 +315,7 @@ describe("app", () => {
 
   // 毎週・毎月の繰り返しを登録でき、正しくない繰り返しは 400 になることを検証する
   it("POST /api/schedules で繰り返しを指定できる", async () => {
-    const app = createApp({ taskStore, runStore, projectStore, agents });
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, agents });
     const post = (repeat: unknown) =>
       app.request("/api/schedules", {
         method: "POST",
@@ -339,7 +345,7 @@ describe("app", () => {
 
   // プロジェクトを登録すると一覧に出て、そのパスを使う定期実行の件数がつくことを検証する
   it("POST /api/projects で登録したプロジェクトが GET /api/projects に出る", async () => {
-    const app = createApp({ taskStore, runStore, projectStore, agents });
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, agents });
     await taskStore.create({ title: "同期", prompt: "同期して", schedule: "09:00", cwd: dir });
     await taskStore.create({ title: "別", prompt: "別", schedule: "09:00", cwd: "/elsewhere" });
     const post = (body: unknown) =>
@@ -362,7 +368,7 @@ describe("app", () => {
 
   // プロジェクトを更新・削除でき、存在しないIDは 404 になることを検証する
   it("PUT・DELETE /api/projects/:id でプロジェクトを更新・削除する", async () => {
-    const app = createApp({ taskStore, runStore, projectStore, agents });
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, agents });
     const project = await projectStore.create({ name: "reloqui", path: dir });
     const put = (id: string, body: unknown) =>
       app.request(`/api/projects/${id}`, {

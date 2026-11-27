@@ -31,3 +31,7 @@ export function toForm(entry: ScheduleEntry): ScheduleForm {
     cwd: entry.cwd ?? "",
   };
 }
+
+export function duplicateForm(form: ScheduleForm): ScheduleForm {
+  return { ...form, title: `${form.title}（コピー）` };
+}

@@ -1,7 +1,7 @@
-import { Calendar, Play, Plus, Save, Trash2, X } from "lucide-react";
+import { Calendar, Copy, Play, Plus, Save, Trash2, X } from "lucide-react";
 import { type SubmitEvent, useEffect, useState } from "react";
 import { lastRunLabel } from "./lastRunLabel";
-import { type AgentName, emptyForm, type ScheduleEntry, toForm } from "./scheduleForm";
+import { type AgentName, duplicateForm, emptyForm, type ScheduleEntry, toForm } from "./scheduleForm";
 
 export function SchedulesPage() {
   const [schedules, setSchedules] = useState<ScheduleEntry[]>();
@@ -38,6 +38,14 @@ export function SchedulesPage() {
     setForm(emptyForm);
     setError(undefined);
     setNotice(undefined);
+  };
+
+  // 編集中の内容を引き継いだ新規登録のフォームに切り替える
+  const duplicate = () => {
+    setEditingId(undefined);
+    setForm(duplicateForm(form));
+    setError(undefined);
+    setNotice("複製しました。内容を直して「登録する」で保存してください。");
   };
 
   const runNow = async () => {
@@ -174,6 +182,10 @@ export function SchedulesPage() {
                 <button type="button" className="secondary" onClick={runNow}>
                   <Play size={18} />
                   今すぐ実行
+                </button>
+                <button type="button" className="secondary" onClick={duplicate}>
+                  <Copy size={18} />
+                  複製
                 </button>
                 <button type="button" className="secondary" onClick={reset}>
                   <X size={18} />

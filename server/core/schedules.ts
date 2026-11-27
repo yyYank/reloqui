@@ -1,12 +1,14 @@
 import { stat } from "node:fs/promises";
 import { type Outcome, parseOutcome, stripStatusLine } from "./outcome";
 import type { JsonRunStore, Run } from "./runStore";
+import type { Repeat } from "./schedule";
 import type { AgentName, JsonTaskStore, NewTask, Task } from "./taskStore";
 
 const agentNames: AgentName[] = ["claude", "codex"];
 
 export type ScheduleEntry = Task & {
   agent: AgentName;
+  repeat: Repeat;
   lastRun?: Pick<Run, "status" | "startedAt"> & { outcome?: Outcome; body?: string };
 };
 
@@ -20,6 +22,7 @@ export async function listSchedules(taskStore: JsonTaskStore, runStore: JsonRunS
     entries.push({
       ...task,
       agent: task.agent ?? "claude",
+      repeat: task.repeat ?? { type: "daily" },
       ...(latest && { lastRun: toLastRun(latest) }),
     });
   }
@@ -48,12 +51,38 @@ function isFilled(value: unknown): value is string {
   return typeof value === "string" && value.trim() !== "";
 }
 
+function isIntegerIn(value: unknown, min: number, max: number): value is number {
+  return Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+}
+
+// 未指定なら毎日。曜日は 0（日曜）〜6（土曜）、日にちは 1〜31
+function parseRepeat(value: unknown): Repeat | undefined {
+  if (value === undefined) {
+    return { type: "daily" };
+  }
+  const repeat = value as Record<string, unknown>;
+  if (repeat?.type === "daily") {
+    return { type: "daily" };
+  }
+  if (repeat?.type === "weekly" && isIntegerIn(repeat.weekday, 0, 6)) {
+    return { type: "weekly", weekday: repeat.weekday };
+  }
+  if (repeat?.type === "monthly" && isIntegerIn(repeat.day, 1, 31)) {
+    return { type: "monthly", day: repeat.day };
+  }
+  return undefined;
+}
+
 export function parseNewSchedule(body: unknown): NewTask | undefined {
-  const { title, prompt, schedule, agent, cwd } = (body ?? {}) as Record<string, unknown>;
+  const { title, prompt, schedule, agent, cwd, repeat } = (body ?? {}) as Record<string, unknown>;
   if (!isFilled(title) || !isFilled(prompt) || !isTime(schedule) || !isFilled(cwd)) {
     return undefined;
   }
   if (!agentNames.includes(agent as AgentName)) {
+    return undefined;
+  }
+  const parsedRepeat = parseRepeat(repeat);
+  if (!parsedRepeat) {
     return undefined;
   }
   return {
@@ -62,6 +91,7 @@ export function parseNewSchedule(body: unknown): NewTask | undefined {
     schedule,
     agent: agent as AgentName,
     cwd,
+    repeat: parsedRepeat,
   };
 }
 

@@ -106,6 +106,7 @@ describe("app", () => {
         schedule: "09:00",
         agent: "codex",
         cwd: dir,
+        repeat: { type: "daily" },
         lastRun: {
           status: "succeeded",
           outcome: "needs-review",
@@ -150,7 +151,7 @@ describe("app", () => {
     });
 
     expect(res.status).toBe(200);
-    expect(await taskStore.get(task.id)).toEqual({ id: task.id, ...body });
+    expect(await taskStore.get(task.id)).toEqual({ id: task.id, ...body, repeat: { type: "daily" } });
   });
 
   // 不正な入力や存在しない定期実行の更新は断ることを検証する
@@ -300,6 +301,36 @@ describe("app", () => {
         startedAt: "2026-11-25T08:00:00.000Z",
         finishedAt: "2026-11-25T08:02:00.000Z",
       },
+    ]);
+  });
+
+  // 毎週・毎月の繰り返しを登録でき、正しくない繰り返しは 400 になることを検証する
+  it("POST /api/schedules で繰り返しを指定できる", async () => {
+    const app = createApp({ taskStore, runStore, agents });
+    const post = (repeat: unknown) =>
+      app.request("/api/schedules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: "週次",
+          prompt: "振り返り",
+          schedule: "18:00",
+          agent: "codex",
+          cwd: dir,
+          repeat,
+        }),
+      });
+
+    expect((await post({ type: "weekly", weekday: 5 })).status).toBe(201);
+    expect((await post({ type: "monthly", day: 31 })).status).toBe(201);
+    expect((await post({ type: "weekly", weekday: 7 })).status).toBe(400);
+    expect((await post({ type: "monthly", day: 0 })).status).toBe(400);
+    expect((await post({ type: "yearly" })).status).toBe(400);
+
+    const schedules = await (await app.request("/api/schedules")).json();
+    expect(schedules.map((entry: { repeat: unknown }) => entry.repeat)).toEqual([
+      { type: "weekly", weekday: 5 },
+      { type: "monthly", day: 31 },
     ]);
   });
 });

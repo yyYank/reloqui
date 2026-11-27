@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readJsonArray, writeJson } from "./jsonFile";
+import type { Repeat } from "./schedule";
 
 export type AgentName = "claude" | "codex";
 
@@ -9,6 +10,8 @@ export type Task = {
   prompt: string;
   // "HH:MM"。指定があれば毎日その時刻以降に実行する
   schedule?: string;
+  // 未指定なら毎日
+  repeat?: Repeat;
   agent?: AgentName;
   // エージェントを動かす作業フォルダ。未指定ならホーム
   cwd?: string;

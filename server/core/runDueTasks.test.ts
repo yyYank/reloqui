@@ -64,4 +64,32 @@ describe("runDueTasks", () => {
       `claude:${withStatusInstruction("棚卸しして")}`,
     ]);
   });
+
+  // 毎週の定期実行は、指定した曜日以外には実行しないことを検証する
+  it("繰り返しの指定に合う日だけ実行する", async () => {
+    const taskStore = new JsonTaskStore(join(dir, "tasks.json"));
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    await taskStore.create({
+      title: "月曜の確認",
+      prompt: "月曜",
+      schedule: "09:00",
+      repeat: { type: "weekly", weekday: 1 },
+    });
+    await taskStore.create({
+      title: "金曜の確認",
+      prompt: "金曜",
+      schedule: "09:00",
+      repeat: { type: "weekly", weekday: 5 },
+    });
+    const prompts: string[] = [];
+    const agent = async (prompt: string) => {
+      prompts.push(prompt);
+      return "ok";
+    };
+
+    // 2026-11-27 は金曜日
+    await runDueTasks({ taskStore, runStore, agents: { claude: agent, codex: agent } }, new Date(2026, 10, 27, 9, 30));
+
+    expect(prompts).toEqual([withStatusInstruction("金曜")]);
+  });
 });

@@ -16,7 +16,7 @@ export async function runDueTasks(deps: RunDueTasksDeps, now: Date): Promise<voi
     }
     const latest = await deps.runStore.latestByTask(task.id);
     const lastRunAt = latest ? new Date(latest.startedAt) : undefined;
-    if (isDue(task.schedule, lastRunAt, now)) {
+    if (isDue(task.schedule, lastRunAt, now, task.repeat)) {
       await runTask(task, { runStore: deps.runStore, agent: deps.agents[task.agent ?? "claude"] }, now);
     }
   }

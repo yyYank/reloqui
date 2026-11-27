@@ -124,6 +124,8 @@ p {
 }
 
 .nav-item {
+  color: inherit;
+  text-decoration: none;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -163,6 +165,16 @@ p {
   border-radius: var(--radius);
   background: rgba(255, 255, 255, 0.75);
   box-shadow: var(--shadow);
+}
+
+.coming-soon {
+  grid-column: 2 / -1;
+  padding: 28px 26px;
+}
+
+.coming-soon h1 {
+  margin-bottom: 12px;
+  font-size: 28px;
 }
 
 .inbox-list h1 {

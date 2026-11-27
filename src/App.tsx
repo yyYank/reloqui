@@ -12,18 +12,51 @@ import {
   User,
   WandSparkles,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./App.css";
 import { dummyItems } from "./inbox/dummyItems";
 import { formatInboxTime } from "./inbox/formatInboxTime";
 import type { InboxItem, InboxKind, InboxStatus } from "./inbox/types";
+import { parseRoute, type Route } from "./route";
 
-const navItems: { label: string; icon: LucideIcon }[] = [
-  { label: "Inbox", icon: InboxIcon },
-  { label: "Projects", icon: LayoutPanelLeft },
-  { label: "Schedules", icon: Calendar },
-  { label: "History", icon: Clock },
+const navItems: { route: Route; label: string; icon: LucideIcon }[] = [
+  { route: "inbox", label: "Inbox", icon: InboxIcon },
+  { route: "projects", label: "Projects", icon: LayoutPanelLeft },
+  { route: "schedules", label: "Schedules", icon: Calendar },
+  { route: "history", label: "History", icon: Clock },
 ];
+
+function useRoute(): Route {
+  const [route, setRoute] = useState(() => parseRoute(window.location.hash));
+  useEffect(() => {
+    const onHashChange = () => setRoute(parseRoute(window.location.hash));
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+  return route;
+}
+
+function NavLink({
+  to,
+  current,
+  label,
+  icon: Icon,
+  count,
+}: {
+  to: Route;
+  current: Route;
+  label: string;
+  icon: LucideIcon;
+  count?: number;
+}) {
+  return (
+    <a href={`#/${to}`} className={`nav-item ${to === current ? "active" : ""}`}>
+      <Icon size={20} />
+      <span>{label}</span>
+      {count !== undefined && <span className="nav-count">{count}</span>}
+    </a>
+  );
+}
 
 const statusLabels: Record<InboxStatus, string> = {
   "needs-review": "要確認",
@@ -56,9 +89,7 @@ function formatClock(date: Date): string {
 }
 
 export function App() {
-  const [selectedId, setSelectedId] = useState(dummyItems[0]?.id);
-  const now = new Date();
-  const selected = dummyItems.find((item) => item.id === selectedId);
+  const route = useRoute();
   const reviewCount = dummyItems.filter((item) => item.status === "needs-review").length;
 
   return (
@@ -75,22 +106,50 @@ export function App() {
 
       <nav className="sidebar">
         <ul>
-          {navItems.map(({ label, icon: Icon }) => (
-            <li key={label}>
-              <button type="button" className={`nav-item ${label === "Inbox" ? "active" : ""}`}>
-                <Icon size={20} />
-                <span>{label}</span>
-                {label === "Inbox" && <span className="nav-count">{reviewCount}</span>}
-              </button>
+          {navItems.map((item) => (
+            <li key={item.route}>
+              <NavLink
+                to={item.route}
+                current={route}
+                label={item.label}
+                icon={item.icon}
+                count={item.route === "inbox" ? reviewCount : undefined}
+              />
             </li>
           ))}
         </ul>
-        <button type="button" className="nav-item">
-          <Settings size={20} />
-          <span>Settings</span>
-        </button>
+        <NavLink to="settings" current={route} label="Settings" icon={Settings} />
       </nav>
 
+      {route === "inbox" ? <InboxPage /> : <ComingSoon route={route} />}
+    </div>
+  );
+}
+
+const routeTitles: Record<Route, string> = {
+  inbox: "Inbox",
+  projects: "Projects",
+  schedules: "Schedules",
+  history: "History",
+  settings: "Settings",
+};
+
+function ComingSoon({ route }: { route: Route }) {
+  return (
+    <section className="panel coming-soon">
+      <h1>{routeTitles[route]}</h1>
+      <p className="muted">準備中です。</p>
+    </section>
+  );
+}
+
+function InboxPage() {
+  const [selectedId, setSelectedId] = useState(dummyItems[0]?.id);
+  const now = new Date();
+  const selected = dummyItems.find((item) => item.id === selectedId);
+
+  return (
+    <>
       <section className="inbox-list panel">
         <h1>
           Inbox <span className="count">{dummyItems.length}</span>
@@ -110,7 +169,7 @@ export function App() {
       </section>
 
       <section className="inbox-detail panel">{selected && <InboxDetail item={selected} now={now} />}</section>
-    </div>
+    </>
   );
 }
 

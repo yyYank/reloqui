@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { listInbox } from "./core/inbox";
 import type { JsonRunStore } from "./core/runStore";
-import type { Agent } from "./core/runTask";
+import { type Agent, runTask } from "./core/runTask";
 import { listSchedules, parseNewSchedule } from "./core/schedules";
 import type { AgentName, JsonTaskStore } from "./core/taskStore";
 
@@ -13,7 +13,7 @@ export type AppDeps = {
 
 const invalidScheduleMessage = "title, prompt, schedule(HH:MM), agent(claude|codex) を正しく指定してください";
 
-export function createApp({ taskStore, runStore }: AppDeps) {
+export function createApp({ taskStore, runStore, agents }: AppDeps) {
   const app = new Hono().basePath("/api");
 
   app.get("/health", (c) => c.json({ status: "ok" }));
@@ -43,6 +43,18 @@ export function createApp({ taskStore, runStore }: AppDeps) {
   app.delete("/schedules/:id", async (c) =>
     (await taskStore.delete(c.req.param("id"))) ? c.body(null, 204) : c.json({ error: "not found" }, 404),
   );
+
+  // CLI の実行は数分かかるので待たずに返し、結果は実行の記録（Inbox）に残す
+  app.post("/schedules/:id/run", async (c) => {
+    const task = await taskStore.get(c.req.param("id"));
+    if (!task) {
+      return c.json({ error: "not found" }, 404);
+    }
+    runTask(task, { runStore, agent: agents[task.agent ?? "claude"] }).catch((error) => {
+      console.error("run now failed", error);
+    });
+    return c.body(null, 202);
+  });
 
   return app;
 }

@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type AppDeps, createApp } from "./app";
 import { JsonRunStore } from "./core/runStore";
 import { JsonTaskStore } from "./core/taskStore";
@@ -161,5 +161,33 @@ describe("app", () => {
     expect(await taskStore.list()).toEqual([]);
     expect(await runStore.get(run.id)).toMatchObject({ status: "succeeded" });
     expect((await app.request(`/api/schedules/${task.id}`, { method: "DELETE" })).status).toBe(404);
+  });
+
+  // 今すぐ実行を頼むとすぐ 202 が返り、タスクのエージェントで実行した結果が記録されることを検証する
+  it("POST /api/schedules/:id/run で今すぐ実行する", async () => {
+    const prompts: string[] = [];
+    agents.codex = async (prompt) => {
+      prompts.push(prompt);
+      return "同期しました";
+    };
+    const app = createApp({ taskStore, runStore, agents });
+    const task = await taskStore.create({ title: "同期", prompt: "同期して", schedule: "09:00", agent: "codex" });
+
+    const res = await app.request(`/api/schedules/${task.id}/run`, { method: "POST" });
+
+    expect(res.status).toBe(202);
+    await vi.waitFor(async () => {
+      expect(await runStore.latestByTask(task.id)).toMatchObject({ status: "succeeded", output: "同期しました" });
+    });
+    expect(prompts).toEqual(["同期して"]);
+  });
+
+  // 存在しない定期実行は今すぐ実行できないことを検証する
+  it("POST /api/schedules/:id/run は存在しないIDを 404 にする", async () => {
+    const res = await createApp({ taskStore, runStore, agents }).request("/api/schedules/missing/run", {
+      method: "POST",
+    });
+
+    expect(res.status).toBe(404);
   });
 });

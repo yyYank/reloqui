@@ -380,3 +380,97 @@ p {
 .actions .icon-only {
   flex: 0 0 70px;
 }
+
+/* ===== Schedules ===== */
+.schedule-list h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 10px 20px;
+  font-size: 28px;
+}
+
+.schedule-list ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.schedule-row {
+  display: flex;
+  gap: 18px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.schedule-row-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.agent-badge {
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.schedule-form {
+  padding: 36px 26px;
+}
+
+.schedule-form h2 {
+  margin-bottom: 24px;
+  font-size: 26px;
+}
+
+.schedule-form form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.schedule-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.schedule-form input,
+.schedule-form textarea,
+.schedule-form select {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+}
+
+.schedule-form textarea {
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.form-row {
+  display: flex;
+  gap: 16px;
+}
+
+.form-row label {
+  flex: 1;
+}
+
+.form-error {
+  color: var(--review-text);
+}

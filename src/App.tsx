@@ -18,6 +18,7 @@ import { formatInboxTime } from "./inbox/formatInboxTime";
 import { type ApiInboxEntry, fromApi } from "./inbox/fromApi";
 import type { InboxItem, InboxKind, InboxStatus } from "./inbox/types";
 import { parseRoute, type Route } from "./route";
+import { SchedulesPage } from "./schedules/SchedulesPage";
 
 const navItems: { route: Route; label: string; icon: LucideIcon }[] = [
   { route: "inbox", label: "Inbox", icon: InboxIcon },
@@ -133,7 +134,9 @@ export function App() {
         <NavLink to="settings" current={route} label="Settings" icon={Settings} />
       </nav>
 
-      {route === "inbox" ? <InboxPage items={items} /> : <ComingSoon route={route} />}
+      {route === "inbox" && <InboxPage items={items} />}
+      {route === "schedules" && <SchedulesPage />}
+      {route !== "inbox" && route !== "schedules" && <ComingSoon route={route} />}
     </div>
   );
 }

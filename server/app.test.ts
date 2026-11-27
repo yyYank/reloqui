@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "./app";
+import { type AppDeps, createApp } from "./app";
 import { JsonRunStore } from "./core/runStore";
 import { JsonTaskStore } from "./core/taskStore";
 
@@ -10,11 +10,14 @@ describe("app", () => {
   let dir: string;
   let taskStore: JsonTaskStore;
   let runStore: JsonRunStore;
+  let agents: AppDeps["agents"];
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), "reloqui-"));
     taskStore = new JsonTaskStore(join(dir, "tasks.json"));
     runStore = new JsonRunStore(join(dir, "runs.json"));
+    const agent = async () => "ok";
+    agents = { claude: agent, codex: agent };
   });
 
   afterEach(async () => {
@@ -23,7 +26,7 @@ describe("app", () => {
 
   // ヘルスチェックAPIが起動確認用のstatusを返すことを検証する
   it("GET /api/health は status ok を返す", async () => {
-    const res = await createApp({ taskStore, runStore }).request("/api/health");
+    const res = await createApp({ taskStore, runStore, agents }).request("/api/health");
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ status: "ok" });
@@ -38,7 +41,7 @@ describe("app", () => {
     await runStore.fail(failed.id, "CLIが異常終了した", new Date("2026-11-27T08:01:00.000Z"));
     await runStore.start(task.id, new Date("2026-11-27T09:00:00.000Z"));
 
-    const res = await createApp({ taskStore, runStore }).request("/api/inbox");
+    const res = await createApp({ taskStore, runStore, agents }).request("/api/inbox");
 
     expect(await res.json()).toEqual([
       {
@@ -62,7 +65,7 @@ describe("app", () => {
 
   // 定期実行を登録すると一覧に出て、前回の実行状況もつくことを検証する
   it("POST /api/schedules で登録した定期実行が GET /api/schedules に出る", async () => {
-    const app = createApp({ taskStore, runStore });
+    const app = createApp({ taskStore, runStore, agents });
 
     const created = await app.request("/api/schedules", {
       method: "POST",
@@ -98,7 +101,7 @@ describe("app", () => {
 
   // 時刻やエージェントが正しくない登録は 400 で断ることを検証する
   it("POST /api/schedules は不正な入力を 400 にする", async () => {
-    const app = createApp({ taskStore, runStore });
+    const app = createApp({ taskStore, runStore, agents });
     const post = (body: unknown) =>
       app.request("/api/schedules", {
         method: "POST",
@@ -115,7 +118,7 @@ describe("app", () => {
 
   // 登録済みの定期実行を PUT で更新できることを検証する
   it("PUT /api/schedules/:id で定期実行を更新する", async () => {
-    const app = createApp({ taskStore, runStore });
+    const app = createApp({ taskStore, runStore, agents });
     const task = await taskStore.create({ title: "同期", prompt: "同期して", schedule: "09:00", agent: "codex" });
     const body = { title: "Notion看板の同期", prompt: "看板を同期して", schedule: "10:30", agent: "claude" };
 
@@ -131,7 +134,7 @@ describe("app", () => {
 
   // 不正な入力や存在しない定期実行の更新は断ることを検証する
   it("PUT /api/schedules/:id は不正な入力を 400、存在しないIDを 404 にする", async () => {
-    const app = createApp({ taskStore, runStore });
+    const app = createApp({ taskStore, runStore, agents });
     const task = await taskStore.create({ title: "同期", prompt: "同期して", schedule: "09:00", agent: "codex" });
     const put = (id: string, body: unknown) =>
       app.request(`/api/schedules/${id}`, {
@@ -147,7 +150,7 @@ describe("app", () => {
 
   // 定期実行を削除しても、過去の実行結果は Inbox に残ることを検証する
   it("DELETE /api/schedules/:id で定期実行を削除し、実行結果は残す", async () => {
-    const app = createApp({ taskStore, runStore });
+    const app = createApp({ taskStore, runStore, agents });
     const task = await taskStore.create({ title: "同期", prompt: "同期して", schedule: "09:00", agent: "codex" });
     const run = await runStore.start(task.id);
     await runStore.succeed(run.id, "同期しました");

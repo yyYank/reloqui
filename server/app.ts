@@ -1,12 +1,14 @@
 import { Hono } from "hono";
 import { listInbox } from "./core/inbox";
 import type { JsonRunStore } from "./core/runStore";
+import type { Agent } from "./core/runTask";
 import { listSchedules, parseNewSchedule } from "./core/schedules";
-import type { JsonTaskStore } from "./core/taskStore";
+import type { AgentName, JsonTaskStore } from "./core/taskStore";
 
 export type AppDeps = {
   taskStore: JsonTaskStore;
   runStore: JsonRunStore;
+  agents: Record<AgentName, Agent>;
 };
 
 const invalidScheduleMessage = "title, prompt, schedule(HH:MM), agent(claude|codex) を正しく指定してください";

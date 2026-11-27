@@ -27,12 +27,13 @@ describe("JsonRunStore", () => {
       startedAt: "2026-11-27T00:00:00.000Z",
     });
 
-    await store.succeed(run.id, "棚卸し結果");
+    await store.succeed(run.id, "棚卸し結果", new Date("2026-11-27T00:02:00.000Z"));
     expect(await store.get(run.id)).toEqual({
       id: run.id,
       taskId: "task-1",
       status: "succeeded",
       startedAt: "2026-11-27T00:00:00.000Z",
+      finishedAt: "2026-11-27T00:02:00.000Z",
       output: "棚卸し結果",
     });
   });
@@ -56,6 +57,7 @@ describe("JsonRunStore", () => {
       taskId: "task-1",
       status: "failed",
       startedAt: expect.any(String),
+      finishedAt: expect.any(String),
       error: "CLIが異常終了した",
     });
   });

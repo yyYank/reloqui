@@ -8,6 +8,7 @@ export type Run = {
   taskId: string;
   status: RunStatus;
   startedAt: string;
+  finishedAt?: string;
   output?: string;
   error?: string;
 };
@@ -22,12 +23,12 @@ export class JsonRunStore {
     return run;
   }
 
-  async succeed(id: string, output: string): Promise<void> {
-    await this.update(id, { status: "succeeded", output });
+  async succeed(id: string, output: string, now = new Date()): Promise<void> {
+    await this.update(id, { status: "succeeded", finishedAt: now.toISOString(), output });
   }
 
-  async fail(id: string, error: string): Promise<void> {
-    await this.update(id, { status: "failed", error });
+  async fail(id: string, error: string, now = new Date()): Promise<void> {
+    await this.update(id, { status: "failed", finishedAt: now.toISOString(), error });
   }
 
   async get(id: string): Promise<Run | undefined> {
@@ -38,7 +39,7 @@ export class JsonRunStore {
     return (await this.list()).filter((run) => run.taskId === taskId).at(-1);
   }
 
-  private async list(): Promise<Run[]> {
+  async list(): Promise<Run[]> {
     return readJsonArray<Run>(this.filePath);
   }
 

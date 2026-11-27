@@ -36,6 +36,7 @@ describe("runTask", () => {
       taskId: "task-1",
       status: "succeeded",
       startedAt: expect.any(String),
+      finishedAt: expect.any(String),
       output: "棚卸し結果",
     });
   });
@@ -57,6 +58,7 @@ describe("runTask", () => {
       taskId: "task-1",
       status: "failed",
       startedAt: expect.any(String),
+      finishedAt: expect.any(String),
       error: "CLIが異常終了した",
     });
   });

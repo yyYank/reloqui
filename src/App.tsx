@@ -14,8 +14,8 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import "./App.css";
-import { dummyItems } from "./inbox/dummyItems";
 import { formatInboxTime } from "./inbox/formatInboxTime";
+import { type ApiInboxEntry, fromApi } from "./inbox/fromApi";
 import type { InboxItem, InboxKind, InboxStatus } from "./inbox/types";
 import { parseRoute, type Route } from "./route";
 
@@ -34,6 +34,17 @@ function useRoute(): Route {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
   return route;
+}
+
+function useInbox(): InboxItem[] | undefined {
+  const [items, setItems] = useState<InboxItem[]>();
+  useEffect(() => {
+    fetch("/api/inbox")
+      .then((res) => res.json())
+      .then((entries: ApiInboxEntry[]) => setItems(entries.map(fromApi)))
+      .catch(() => setItems([]));
+  }, []);
+  return items;
 }
 
 function NavLink({
@@ -90,7 +101,8 @@ function formatClock(date: Date): string {
 
 export function App() {
   const route = useRoute();
-  const reviewCount = dummyItems.filter((item) => item.status === "needs-review").length;
+  const items = useInbox();
+  const reviewCount = items?.filter((item) => item.status === "needs-review").length ?? 0;
 
   return (
     <div className="app">
@@ -121,7 +133,7 @@ export function App() {
         <NavLink to="settings" current={route} label="Settings" icon={Settings} />
       </nav>
 
-      {route === "inbox" ? <InboxPage /> : <ComingSoon route={route} />}
+      {route === "inbox" ? <InboxPage items={items} /> : <ComingSoon route={route} />}
     </div>
   );
 }
@@ -143,24 +155,25 @@ function ComingSoon({ route }: { route: Route }) {
   );
 }
 
-function InboxPage() {
-  const [selectedId, setSelectedId] = useState(dummyItems[0]?.id);
+function InboxPage({ items }: { items: InboxItem[] | undefined }) {
+  const [selectedId, setSelectedId] = useState<string>();
   const now = new Date();
-  const selected = dummyItems.find((item) => item.id === selectedId);
+  const selected = items?.find((item) => item.id === selectedId) ?? items?.[0];
 
   return (
     <>
       <section className="inbox-list panel">
         <h1>
-          Inbox <span className="count">{dummyItems.length}</span>
+          Inbox <span className="count">{items?.length ?? 0}</span>
         </h1>
+        {items?.length === 0 && <p className="muted empty">まだ届いたものはありません。</p>}
         <ul>
-          {dummyItems.map((item) => (
+          {items?.map((item) => (
             <li key={item.id}>
               <InboxRow
                 item={item}
                 now={now}
-                selected={item.id === selectedId}
+                selected={item.id === selected?.id}
                 onSelect={() => setSelectedId(item.id)}
               />
             </li>
@@ -221,21 +234,23 @@ function InboxDetail({ item, now }: { item: InboxItem; now: Date }) {
         <p>{item.summary}</p>
       </div>
 
-      <div className="details">
-        <h3>詳細</h3>
-        <ul>
-          {item.sections.map((section) => (
-            <li key={section.heading}>
-              <strong>{section.heading}</strong>
-              <ul>
-                {section.items.map((text) => (
-                  <li key={text}>{text}</li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      </div>
+      {item.sections.length > 0 && (
+        <div className="details">
+          <h3>詳細</h3>
+          <ul>
+            {item.sections.map((section) => (
+              <li key={section.heading}>
+                <strong>{section.heading}</strong>
+                <ul>
+                  {section.items.map((text) => (
+                    <li key={text}>{text}</li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="actions">
         <button type="button" className="primary">

@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { continuationPrompt } from "./core/continuation";
 import { listHistory } from "./core/history";
 import { listInbox, runBody } from "./core/inbox";
+import type { JsonProjectStore } from "./core/projectStore";
 import type { JsonRunStore } from "./core/runStore";
 import { type Agent, runTask } from "./core/runTask";
 import { isDirectory, listSchedules, parseNewSchedule } from "./core/schedules";
@@ -10,6 +11,7 @@ import type { AgentName, JsonTaskStore } from "./core/taskStore";
 export type AppDeps = {
   taskStore: JsonTaskStore;
   runStore: JsonRunStore;
+  projectStore: JsonProjectStore;
   agents: Record<AgentName, Agent>;
 };
 

@@ -1,7 +1,37 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { app } from "./app";
+import { createClaudeAgent } from "./core/claudeAgent";
+import { runDueTasks } from "./core/runDueTasks";
+import { JsonRunStore } from "./core/runStore";
+import { JsonTaskStore } from "./core/taskStore";
 
 const port = 13100;
+const dataDir = join(process.cwd(), "data");
+mkdirSync(dataDir, { recursive: true });
+
+const deps = {
+  taskStore: new JsonTaskStore(join(dataDir, "tasks.json")),
+  runStore: new JsonRunStore(join(dataDir, "runs.json")),
+  agent: createClaudeAgent(),
+};
+
+// 前回の実行が終わる前に次を始めると JSON の読み書きが競合するので、重ねて動かさない
+let ticking = false;
+setInterval(async () => {
+  if (ticking) {
+    return;
+  }
+  ticking = true;
+  try {
+    await runDueTasks(deps, new Date());
+  } catch (error) {
+    console.error("runDueTasks failed", error);
+  } finally {
+    ticking = false;
+  }
+}, 60_000);
 
 serve({ fetch: app.fetch, port }, () => {
   console.log(`reloqui server listening on http://localhost:${port}`);

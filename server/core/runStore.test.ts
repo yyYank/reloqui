@@ -19,14 +19,20 @@ describe("JsonRunStore", () => {
   it("開始した実行を完了すると状態と出力が記録される", async () => {
     const store = new JsonRunStore(join(dir, "runs.json"));
 
-    const run = await store.start("task-1");
-    expect(await store.get(run.id)).toEqual({ id: run.id, taskId: "task-1", status: "running" });
+    const run = await store.start("task-1", new Date("2026-11-27T00:00:00.000Z"));
+    expect(await store.get(run.id)).toEqual({
+      id: run.id,
+      taskId: "task-1",
+      status: "running",
+      startedAt: "2026-11-27T00:00:00.000Z",
+    });
 
     await store.succeed(run.id, "棚卸し結果");
     expect(await store.get(run.id)).toEqual({
       id: run.id,
       taskId: "task-1",
       status: "succeeded",
+      startedAt: "2026-11-27T00:00:00.000Z",
       output: "棚卸し結果",
     });
   });
@@ -49,6 +55,7 @@ describe("JsonRunStore", () => {
       id: run.id,
       taskId: "task-1",
       status: "failed",
+      startedAt: expect.any(String),
       error: "CLIが異常終了した",
     });
   });

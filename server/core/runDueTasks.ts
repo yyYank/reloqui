@@ -1,0 +1,23 @@
+import type { JsonRunStore } from "./runStore";
+import { type Agent, runTask } from "./runTask";
+import { isDue } from "./schedule";
+import type { JsonTaskStore } from "./taskStore";
+
+export type RunDueTasksDeps = {
+  taskStore: JsonTaskStore;
+  runStore: JsonRunStore;
+  agent: Agent;
+};
+
+export async function runDueTasks(deps: RunDueTasksDeps, now: Date): Promise<void> {
+  for (const task of await deps.taskStore.list()) {
+    if (!task.schedule) {
+      continue;
+    }
+    const latest = await deps.runStore.latestByTask(task.id);
+    const lastRunAt = latest ? new Date(latest.startedAt) : undefined;
+    if (isDue(task.schedule, lastRunAt, now)) {
+      await runTask(task, deps, now);
+    }
+  }
+}

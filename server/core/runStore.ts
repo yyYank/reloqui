@@ -7,6 +7,7 @@ export type Run = {
   id: string;
   taskId: string;
   status: RunStatus;
+  startedAt: string;
   output?: string;
   error?: string;
 };
@@ -14,9 +15,9 @@ export type Run = {
 export class JsonRunStore {
   constructor(private readonly filePath: string) {}
 
-  async start(taskId: string): Promise<Run> {
+  async start(taskId: string, now = new Date()): Promise<Run> {
     const runs = await this.list();
-    const run: Run = { id: randomUUID(), taskId, status: "running" };
+    const run: Run = { id: randomUUID(), taskId, status: "running", startedAt: now.toISOString() };
     await this.save([...runs, run]);
     return run;
   }
@@ -31,6 +32,10 @@ export class JsonRunStore {
 
   async get(id: string): Promise<Run | undefined> {
     return (await this.list()).find((run) => run.id === id);
+  }
+
+  async latestByTask(taskId: string): Promise<Run | undefined> {
+    return (await this.list()).filter((run) => run.taskId === taskId).at(-1);
   }
 
   private async list(): Promise<Run[]> {

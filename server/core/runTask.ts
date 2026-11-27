@@ -8,8 +8,8 @@ export type RunTaskDeps = {
   agent: Agent;
 };
 
-export async function runTask(task: Task, { runStore, agent }: RunTaskDeps): Promise<Run> {
-  const run = await runStore.start(task.id);
+export async function runTask(task: Task, { runStore, agent }: RunTaskDeps, now = new Date()): Promise<Run> {
+  const run = await runStore.start(task.id, now);
   try {
     const output = await agent(task.prompt);
     await runStore.succeed(run.id, output);

@@ -1,0 +1,39 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { runDueTasks } from "./runDueTasks";
+import { JsonRunStore } from "./runStore";
+import { JsonTaskStore } from "./taskStore";
+
+describe("runDueTasks", () => {
+  let dir: string;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), "reloqui-"));
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  // 予定時刻を過ぎたタスクだけが実行され、同じ日に二重実行されないことを検証する
+  it("予定時刻を過ぎたタスクだけを1日1回実行する", async () => {
+    const taskStore = new JsonTaskStore(join(dir, "tasks.json"));
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    await taskStore.create({ title: "朝の棚卸し", prompt: "棚卸しして", schedule: "09:00" });
+    await taskStore.create({ title: "昼の確認", prompt: "昼の確認をして", schedule: "12:00" });
+    await taskStore.create({ title: "手動タスク", prompt: "手動で実行する" });
+    const prompts: string[] = [];
+    const agent = async (prompt: string) => {
+      prompts.push(prompt);
+      return "ok";
+    };
+    const now = new Date(2026, 10, 27, 9, 30);
+
+    await runDueTasks({ taskStore, runStore, agent }, now);
+    await runDueTasks({ taskStore, runStore, agent }, new Date(2026, 10, 27, 9, 31));
+
+    expect(prompts).toEqual(["棚卸しして"]);
+  });
+});

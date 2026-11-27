@@ -1,4 +1,5 @@
 import type { LastRun } from "./lastRunLabel";
+import type { Repeat } from "./repeatLabel";
 
 export type AgentName = "claude" | "codex";
 
@@ -9,6 +10,7 @@ export type ScheduleEntry = {
   schedule: string;
   agent: AgentName;
   cwd?: string;
+  repeat: Repeat;
   lastRun?: LastRun;
 };
 
@@ -18,9 +20,17 @@ export type ScheduleForm = {
   schedule: string;
   agent: AgentName;
   cwd: string;
+  repeat: Repeat;
 };
 
-export const emptyForm: ScheduleForm = { title: "", prompt: "", schedule: "09:00", agent: "codex", cwd: "" };
+export const emptyForm: ScheduleForm = {
+  title: "",
+  prompt: "",
+  schedule: "09:00",
+  agent: "codex",
+  cwd: "",
+  repeat: { type: "daily" },
+};
 
 export function toForm(entry: ScheduleEntry): ScheduleForm {
   return {
@@ -29,6 +39,7 @@ export function toForm(entry: ScheduleEntry): ScheduleForm {
     schedule: entry.schedule,
     agent: entry.agent,
     cwd: entry.cwd ?? "",
+    repeat: entry.repeat,
   };
 }
 

@@ -1,7 +1,18 @@
 import { Calendar, Copy, Play, Plus, Save, Trash2, X } from "lucide-react";
 import { type SubmitEvent, useEffect, useState } from "react";
 import { lastRunLabel } from "./lastRunLabel";
+import { type Repeat, repeatLabel, weekdayNames } from "./repeatLabel";
 import { type AgentName, duplicateForm, emptyForm, type ScheduleEntry, toForm } from "./scheduleForm";
+
+function defaultRepeat(type: Repeat["type"]): Repeat {
+  if (type === "weekly") {
+    return { type, weekday: 1 };
+  }
+  if (type === "monthly") {
+    return { type, day: 1 };
+  }
+  return { type };
+}
 
 export function SchedulesPage() {
   const [schedules, setSchedules] = useState<ScheduleEntry[]>();
@@ -115,7 +126,7 @@ export function SchedulesPage() {
                     <span className="agent-badge">{entry.agent}</span>
                   </span>
                   <span className="inbox-row-excerpt">
-                    毎日 {entry.schedule}・{entry.cwd ?? "作業フォルダ未設定"}
+                    {repeatLabel(entry.repeat, entry.schedule)}・{entry.cwd ?? "作業フォルダ未設定"}
                   </span>
                   <span className="inbox-row-excerpt">前回：{lastRunLabel(entry.lastRun, now)}</span>
                 </span>
@@ -147,7 +158,47 @@ export function SchedulesPage() {
           </label>
           <div className="form-row">
             <label>
-              時刻（毎日）
+              繰り返し
+              <select
+                value={form.repeat.type}
+                onChange={(e) => setForm({ ...form, repeat: defaultRepeat(e.target.value as Repeat["type"]) })}
+              >
+                <option value="daily">毎日</option>
+                <option value="weekly">毎週</option>
+                <option value="monthly">毎月</option>
+              </select>
+            </label>
+            {form.repeat.type === "weekly" && (
+              <label>
+                曜日
+                <select
+                  value={form.repeat.weekday}
+                  onChange={(e) => setForm({ ...form, repeat: { type: "weekly", weekday: Number(e.target.value) } })}
+                >
+                  {weekdayNames.map((name, weekday) => (
+                    <option key={name} value={weekday}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {form.repeat.type === "monthly" && (
+              <label>
+                日にち（月にない日は月末）
+                <input
+                  type="number"
+                  min={1}
+                  max={31}
+                  value={form.repeat.day}
+                  onChange={(e) => setForm({ ...form, repeat: { type: "monthly", day: Number(e.target.value) } })}
+                />
+              </label>
+            )}
+          </div>
+          <div className="form-row">
+            <label>
+              時刻
               <input
                 type="time"
                 value={form.schedule}

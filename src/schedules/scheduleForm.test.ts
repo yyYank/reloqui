@@ -11,9 +11,17 @@ describe("toForm", () => {
         prompt: "同期して",
         schedule: "09:00",
         agent: "codex",
+        repeat: { type: "weekly", weekday: 1 },
         lastRun: { status: "succeeded", startedAt: "2026-11-27T00:00:00.000Z" },
       }),
-    ).toEqual({ title: "Notion看板の同期", prompt: "同期して", schedule: "09:00", agent: "codex", cwd: "" });
+    ).toEqual({
+      title: "Notion看板の同期",
+      prompt: "同期して",
+      schedule: "09:00",
+      agent: "codex",
+      cwd: "",
+      repeat: { type: "weekly", weekday: 1 },
+    });
   });
 });
 
@@ -26,6 +34,7 @@ describe("duplicateForm", () => {
       schedule: "09:00",
       agent: "codex" as const,
       cwd: "/work",
+      repeat: { type: "daily" as const },
     };
 
     expect(duplicateForm(form)).toEqual({ ...form, title: "Notion看板の同期（コピー）" });

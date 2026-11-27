@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readJsonArray, writeJson } from "./jsonFile";
 
 export type Task = {
   id: string;
@@ -15,19 +15,12 @@ export class JsonTaskStore {
   async create(input: NewTask): Promise<Task> {
     const tasks = await this.list();
     const task: Task = { id: randomUUID(), ...input };
-    await writeFile(this.filePath, JSON.stringify([...tasks, task], null, 2));
+    await writeJson(this.filePath, [...tasks, task]);
     return task;
   }
 
   async list(): Promise<Task[]> {
-    try {
-      return JSON.parse(await readFile(this.filePath, "utf8")) as Task[];
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        return [];
-      }
-      throw error;
-    }
+    return readJsonArray<Task>(this.filePath);
   }
 
   async get(id: string): Promise<Task | undefined> {

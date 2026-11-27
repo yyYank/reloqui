@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readJsonArray, writeJson } from "./jsonFile";
 
 export type RunStatus = "running" | "succeeded";
 
@@ -33,17 +33,10 @@ export class JsonRunStore {
   }
 
   private async list(): Promise<Run[]> {
-    try {
-      return JSON.parse(await readFile(this.filePath, "utf8")) as Run[];
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        return [];
-      }
-      throw error;
-    }
+    return readJsonArray<Run>(this.filePath);
   }
 
   private async save(runs: Run[]): Promise<void> {
-    await writeFile(this.filePath, JSON.stringify(runs, null, 2));
+    await writeJson(this.filePath, runs);
   }
 }

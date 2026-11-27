@@ -30,4 +30,11 @@ describe("JsonRunStore", () => {
       output: "棚卸し結果",
     });
   });
+
+  // 存在しない実行IDを完了しようとするとエラーになることを検証する
+  it("存在しない実行を完了しようとするとエラーになる", async () => {
+    const store = new JsonRunStore(join(dir, "runs.json"));
+
+    await expect(store.succeed("missing", "出力")).rejects.toThrow("run not found: missing");
+  });
 });

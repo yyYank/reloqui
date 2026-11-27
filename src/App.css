@@ -582,3 +582,25 @@ p {
 .actions .more-menu button:hover {
   background: var(--surface-alt);
 }
+
+/* ===== History ===== */
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.status.running {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.status.failed {
+  background: var(--review-bg);
+  color: var(--review-text);
+}
+
+.status.archived {
+  background: var(--surface-alt);
+  color: var(--text-muted);
+}

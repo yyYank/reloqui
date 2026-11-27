@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import "./App.css";
+import { HistoryPage } from "./history/HistoryPage";
 import { formatInboxTime } from "./inbox/formatInboxTime";
 import { type ApiInboxEntry, fromApi } from "./inbox/fromApi";
 import type { InboxItem, InboxKind, InboxStatus } from "./inbox/types";
@@ -157,7 +158,8 @@ export function App() {
 
       {route === "inbox" && <InboxPage items={items} reload={reload} />}
       {route === "schedules" && <SchedulesPage />}
-      {route !== "inbox" && route !== "schedules" && <ComingSoon route={route} />}
+      {route === "history" && <HistoryPage />}
+      {(route === "projects" || route === "settings") && <ComingSoon route={route} />}
     </div>
   );
 }

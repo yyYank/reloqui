@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "@hono/node-server";
-import { app } from "./app";
+import { createApp } from "./app";
 import { createClaudeAgent } from "./core/claudeAgent";
 import { runDueTasks } from "./core/runDueTasks";
 import { JsonRunStore } from "./core/runStore";
@@ -33,6 +33,6 @@ setInterval(async () => {
   }
 }, 60_000);
 
-serve({ fetch: app.fetch, port }, () => {
+serve({ fetch: createApp(deps).fetch, port }, () => {
   console.log(`reloqui server listening on http://localhost:${port}`);
 });

@@ -9,6 +9,8 @@ export type AppDeps = {
   runStore: JsonRunStore;
 };
 
+const invalidScheduleMessage = "title, prompt, schedule(HH:MM), agent(claude|codex) を正しく指定してください";
+
 export function createApp({ taskStore, runStore }: AppDeps) {
   const app = new Hono().basePath("/api");
 
@@ -21,10 +23,24 @@ export function createApp({ taskStore, runStore }: AppDeps) {
   app.post("/schedules", async (c) => {
     const input = parseNewSchedule(await c.req.json().catch(() => undefined));
     if (!input) {
-      return c.json({ error: "title, prompt, schedule(HH:MM), agent(claude|codex) を正しく指定してください" }, 400);
+      return c.json({ error: invalidScheduleMessage }, 400);
     }
     return c.json(await taskStore.create(input), 201);
   });
+
+  app.put("/schedules/:id", async (c) => {
+    const input = parseNewSchedule(await c.req.json().catch(() => undefined));
+    if (!input) {
+      return c.json({ error: invalidScheduleMessage }, 400);
+    }
+    const updated = await taskStore.update(c.req.param("id"), input);
+    return updated ? c.json(updated) : c.json({ error: "not found" }, 404);
+  });
+
+  // 過去の実行結果は Inbox に残すため、タスクだけを消す
+  app.delete("/schedules/:id", async (c) =>
+    (await taskStore.delete(c.req.param("id"))) ? c.body(null, 204) : c.json({ error: "not found" }, 404),
+  );
 
   return app;
 }

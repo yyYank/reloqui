@@ -112,4 +112,51 @@ describe("app", () => {
     expect((await post({ title: "", prompt: "b", schedule: "09:00", agent: "codex" })).status).toBe(400);
     expect(await taskStore.list()).toEqual([]);
   });
+
+  // 登録済みの定期実行を PUT で更新できることを検証する
+  it("PUT /api/schedules/:id で定期実行を更新する", async () => {
+    const app = createApp({ taskStore, runStore });
+    const task = await taskStore.create({ title: "同期", prompt: "同期して", schedule: "09:00", agent: "codex" });
+    const body = { title: "Notion看板の同期", prompt: "看板を同期して", schedule: "10:30", agent: "claude" };
+
+    const res = await app.request(`/api/schedules/${task.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+    expect(res.status).toBe(200);
+    expect(await taskStore.get(task.id)).toEqual({ id: task.id, ...body });
+  });
+
+  // 不正な入力や存在しない定期実行の更新は断ることを検証する
+  it("PUT /api/schedules/:id は不正な入力を 400、存在しないIDを 404 にする", async () => {
+    const app = createApp({ taskStore, runStore });
+    const task = await taskStore.create({ title: "同期", prompt: "同期して", schedule: "09:00", agent: "codex" });
+    const put = (id: string, body: unknown) =>
+      app.request(`/api/schedules/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+    expect((await put(task.id, { title: "a", prompt: "b", schedule: "25:00", agent: "codex" })).status).toBe(400);
+    expect((await put("missing", { title: "a", prompt: "b", schedule: "09:00", agent: "codex" })).status).toBe(404);
+    expect(await taskStore.get(task.id)).toEqual(task);
+  });
+
+  // 定期実行を削除しても、過去の実行結果は Inbox に残ることを検証する
+  it("DELETE /api/schedules/:id で定期実行を削除し、実行結果は残す", async () => {
+    const app = createApp({ taskStore, runStore });
+    const task = await taskStore.create({ title: "同期", prompt: "同期して", schedule: "09:00", agent: "codex" });
+    const run = await runStore.start(task.id);
+    await runStore.succeed(run.id, "同期しました");
+
+    const res = await app.request(`/api/schedules/${task.id}`, { method: "DELETE" });
+
+    expect(res.status).toBe(204);
+    expect(await taskStore.list()).toEqual([]);
+    expect(await runStore.get(run.id)).toMatchObject({ status: "succeeded" });
+    expect((await app.request(`/api/schedules/${task.id}`, { method: "DELETE" })).status).toBe(404);
+  });
 });

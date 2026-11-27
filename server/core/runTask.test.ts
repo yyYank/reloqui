@@ -62,4 +62,20 @@ describe("runTask", () => {
       error: "CLIが異常終了した",
     });
   });
+
+  // エージェントが失敗すると、タスク名とエラー内容をログに出すことを検証する
+  it("エージェントが失敗するとログにエラーを出す", async () => {
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const agent = async (): Promise<string> => {
+      throw new Error("CLIが異常終了した");
+    };
+    const logs: string[] = [];
+
+    const run = await runTask(
+      { id: "task-1", title: "朝の棚卸し", prompt: "IssueとPRを確認して" },
+      { runStore, agent, logError: (message) => logs.push(message) },
+    );
+
+    expect(logs).toEqual([`[reloqui] 実行に失敗しました: 朝の棚卸し (run ${run.id})\nCLIが異常終了した`]);
+  });
 });

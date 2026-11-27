@@ -30,10 +30,10 @@ describe("JsonSuggestionStore", () => {
     });
     expect(await store.list()).toEqual([created]);
 
-    await store.update(created.id, { acceptedRunId: "run-2", archivedAt: "2026-11-27T10:00:00.000Z" });
+    await store.update(created.id, { acceptedTaskId: "task-2", archivedAt: "2026-11-27T10:00:00.000Z" });
     expect(await store.get(created.id)).toEqual({
       ...created,
-      acceptedRunId: "run-2",
+      acceptedTaskId: "task-2",
       archivedAt: "2026-11-27T10:00:00.000Z",
     });
     await expect(store.update("missing", { archivedAt: "x" })).rejects.toThrow("suggestion not found: missing");

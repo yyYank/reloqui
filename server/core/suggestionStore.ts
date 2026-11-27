@@ -8,8 +8,8 @@ export type Suggestion = SuggestionDraft & {
   runId: string;
   createdAt: string;
   archivedAt?: string;
-  // 「進める」で始めた実行
-  acceptedRunId?: string;
+  // 「進める」で作ったタスク
+  acceptedTaskId?: string;
 };
 
 export class JsonSuggestionStore {
@@ -29,7 +29,7 @@ export class JsonSuggestionStore {
     return (await this.list()).find((suggestion) => suggestion.id === id);
   }
 
-  async update(id: string, patch: Partial<Pick<Suggestion, "archivedAt" | "acceptedRunId">>): Promise<void> {
+  async update(id: string, patch: Partial<Pick<Suggestion, "archivedAt" | "acceptedTaskId">>): Promise<void> {
     const suggestions = await this.list();
     if (!suggestions.some((suggestion) => suggestion.id === id)) {
       throw new Error(`suggestion not found: ${id}`);

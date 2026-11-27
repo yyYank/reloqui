@@ -7,6 +7,7 @@ import { continuationPrompt } from "./core/continuation";
 import { withStatusInstruction } from "./core/outcome";
 import { JsonProjectStore } from "./core/projectStore";
 import { JsonRunStore } from "./core/runStore";
+import { SUGGEST_TASK_ID } from "./core/runSuggestions";
 import { JsonSettingsStore } from "./core/settingsStore";
 import { JsonSuggestionStore } from "./core/suggestionStore";
 import { JsonTaskStore } from "./core/taskStore";
@@ -63,6 +64,7 @@ describe("app", () => {
     expect(await res.json()).toEqual([
       {
         id: failed.id,
+        kind: "run",
         title: "朝の棚卸し",
         status: "needs-review",
         body: "CLIが異常終了した",
@@ -71,6 +73,7 @@ describe("app", () => {
       },
       {
         id: succeeded.id,
+        kind: "run",
         title: "朝の棚卸し",
         status: "done",
         body: "順調です",
@@ -79,6 +82,7 @@ describe("app", () => {
       },
       {
         id: unclear.id,
+        kind: "run",
         title: "朝の棚卸し",
         status: "needs-review",
         body: "モードを指定してください",
@@ -413,5 +417,90 @@ describe("app", () => {
     expect((await put({ suggestions: { enabled: true, times: ["25:00"] } })).status).toBe(400);
     expect((await put({ suggestions: { enabled: "yes", times: [] } })).status).toBe(400);
     expect(await settingsStore.get()).toEqual({ suggestions: { enabled: false, times: ["08:30", "18:00"] } });
+  });
+
+  // 提案が Inbox に「提案」として出て、提案を作った実行は失敗したときだけ出ることを検証する
+  it("GET /api/inbox に次の一手の提案が出る", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, agents });
+    const project = await projectStore.create({ name: "reloqui", path: dir });
+    const okRun = await runStore.start(SUGGEST_TASK_ID, new Date("2026-11-27T00:00:00.000Z"));
+    await runStore.succeed(okRun.id, "提案の json", new Date("2026-11-27T00:01:00.000Z"));
+    const [suggestion] = await suggestionStore.addMany(
+      [
+        {
+          projectId: project.id,
+          title: "PR #12 をレビュー",
+          reason: "3日止まっている",
+          prompt: "PR #12 をレビューして",
+        },
+      ],
+      okRun.id,
+      new Date("2026-11-27T00:01:00.000Z"),
+    );
+    const ngRun = await runStore.start(SUGGEST_TASK_ID, new Date("2026-11-27T09:00:00.000Z"));
+    await runStore.fail(ngRun.id, "codex が止まった", new Date("2026-11-27T09:01:00.000Z"));
+
+    const entries = await (await app.request("/api/inbox")).json();
+
+    expect(entries).toEqual([
+      expect.objectContaining({ id: ngRun.id, kind: "run", title: "次の一手の提案", status: "needs-review" }),
+      expect.objectContaining({
+        id: suggestion.id,
+        kind: "suggestion",
+        title: "PR #12 をレビュー",
+        status: "suggestion",
+        body: expect.stringContaining("PR #12 をレビューして"),
+      }),
+    ]);
+    expect(entries[1].body).toContain("3日止まっている");
+    expect(entries[1].body).toContain("reloqui");
+  });
+
+  // 提案を「進める」と、プロジェクトのフォルダでその指示文を実行し、提案は Inbox から外れることを検証する
+  it("POST /api/suggestions/:id/accept で提案を実行する", async () => {
+    const prompts: { prompt: string; cwd?: string }[] = [];
+    agents.codex = async (prompt, options) => {
+      prompts.push({ prompt, cwd: options.cwd });
+      return "レビューしました\nRELOQUI_STATUS: done";
+    };
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, agents });
+    const project = await projectStore.create({ name: "reloqui", path: dir });
+    const [suggestion] = await suggestionStore.addMany(
+      [{ projectId: project.id, title: "PR #12 をレビュー", reason: "止まっている", prompt: "PR #12 をレビューして" }],
+      "run-0",
+    );
+
+    const res = await app.request(`/api/suggestions/${suggestion.id}/accept`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ instruction: "コメントは日本語で" }),
+    });
+
+    expect(res.status).toBe(202);
+    const accepted = await suggestionStore.get(suggestion.id);
+    expect(accepted?.archivedAt).toEqual(expect.any(String));
+    const task = await taskStore.get(accepted?.acceptedTaskId ?? "");
+    expect(task).toMatchObject({ title: "PR #12 をレビュー", agent: "codex", cwd: dir });
+    expect(task?.schedule).toBeUndefined();
+    await vi.waitFor(async () => {
+      expect(await runStore.latestByTask(task?.id ?? "")).toMatchObject({ status: "succeeded" });
+    });
+    expect(prompts).toEqual([
+      { prompt: withStatusInstruction("PR #12 をレビューして\n\n追加の指示:\nコメントは日本語で"), cwd: dir },
+    ]);
+    expect((await app.request("/api/suggestions/missing/accept", { method: "POST" })).status).toBe(404);
+  });
+
+  // 提案をアーカイブすると Inbox から外れることを検証する
+  it("POST /api/suggestions/:id/archive で提案を外す", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, agents });
+    const [suggestion] = await suggestionStore.addMany(
+      [{ projectId: "p1", title: "t", reason: "r", prompt: "p" }],
+      "run-0",
+    );
+
+    expect((await app.request(`/api/suggestions/${suggestion.id}/archive`, { method: "POST" })).status).toBe(204);
+    expect(await (await app.request("/api/inbox")).json()).toEqual([]);
+    expect((await app.request("/api/suggestions/missing/archive", { method: "POST" })).status).toBe(404);
   });
 });

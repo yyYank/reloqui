@@ -24,12 +24,18 @@ const invalidScheduleMessage = "名前・指示文・時刻(HH:MM)・エージ�
 const missingFolderMessage = "作業フォルダが見つかりません";
 const invalidProjectMessage = "名前とパスを指定してください";
 
-export function createApp({ taskStore, runStore, projectStore, settingsStore, agents }: AppDeps) {
+// 「進める」に添える追加の指示。空なら指示なし
+async function readInstruction(req: { json: () => Promise<unknown> }): Promise<string | undefined> {
+  const { instruction } = ((await req.json().catch(() => ({}))) ?? {}) as { instruction?: unknown };
+  return typeof instruction === "string" && instruction.trim() !== "" ? instruction.trim() : undefined;
+}
+
+export function createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, agents }: AppDeps) {
   const app = new Hono().basePath("/api");
 
   app.get("/health", (c) => c.json({ status: "ok" }));
 
-  app.get("/inbox", async (c) => c.json(await listInbox(taskStore, runStore)));
+  app.get("/inbox", async (c) => c.json(await listInbox({ taskStore, runStore, suggestionStore, projectStore })));
 
   app.get("/schedules", async (c) => c.json(await listSchedules(taskStore, runStore)));
 
@@ -88,12 +94,7 @@ export function createApp({ taskStore, runStore, projectStore, settingsStore, ag
     if (!previous || !task) {
       return c.json({ error: "not found" }, 404);
     }
-    const { instruction } = ((await c.req.json().catch(() => ({}))) ?? {}) as { instruction?: unknown };
-    const prompt = continuationPrompt(
-      task.prompt,
-      runBody(previous),
-      typeof instruction === "string" && instruction.trim() !== "" ? instruction.trim() : undefined,
-    );
+    const prompt = continuationPrompt(task.prompt, runBody(previous), await readInstruction(c.req));
     runTask({ ...task, prompt }, { runStore, agent: agents[task.agent ?? "claude"] }).catch((error) => {
       console.error("continue failed", error);
     });
@@ -141,6 +142,37 @@ export function createApp({ taskStore, runStore, projectStore, settingsStore, ag
     }
     await settingsStore.save(settings);
     return c.json(settings);
+  });
+
+  // 提案の指示文を、そのプロジェクトのフォルダで動く一回きりのタスクとして実行する
+  app.post("/suggestions/:id/accept", async (c) => {
+    const suggestion = await suggestionStore.get(c.req.param("id"));
+    const project = suggestion && (await projectStore.list()).find((p) => p.id === suggestion.projectId);
+    if (!suggestion || !project) {
+      return c.json({ error: "not found" }, 404);
+    }
+    const instruction = await readInstruction(c.req);
+    const task = await taskStore.create({
+      title: suggestion.title,
+      prompt: suggestion.prompt,
+      agent: "codex",
+      cwd: project.path,
+    });
+    await suggestionStore.update(suggestion.id, { archivedAt: new Date().toISOString(), acceptedTaskId: task.id });
+    const prompt = instruction ? `${task.prompt}\n\n追加の指示:\n${instruction}` : task.prompt;
+    runTask({ ...task, prompt }, { runStore, agent: agents.codex }).catch((error) => {
+      console.error("accept suggestion failed", error);
+    });
+    return c.body(null, 202);
+  });
+
+  app.post("/suggestions/:id/archive", async (c) => {
+    const suggestion = await suggestionStore.get(c.req.param("id"));
+    if (!suggestion) {
+      return c.json({ error: "not found" }, 404);
+    }
+    await suggestionStore.update(suggestion.id, { archivedAt: new Date().toISOString() });
+    return c.body(null, 204);
   });
 
   return app;

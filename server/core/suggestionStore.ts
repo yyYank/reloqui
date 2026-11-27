@@ -2,6 +2,9 @@ import { randomUUID } from "node:crypto";
 import { readJsonArray, writeJson } from "./jsonFile";
 import type { SuggestionDraft } from "./suggestions";
 
+// 提案を作る実行は、ふつうのタスクと区別するためにこの ID で記録する
+export const SUGGEST_TASK_ID = "reloqui:suggest";
+
 export type Suggestion = SuggestionDraft & {
   id: string;
   // 提案を作った実行

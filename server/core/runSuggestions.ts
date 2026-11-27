@@ -7,12 +7,11 @@ import type { Agent } from "./runTask";
 import { isDue } from "./schedule";
 import type { JsonSettingsStore } from "./settingsStore";
 import { collectProjectState, type RecentRun, suggestionPrompt } from "./suggestionContext";
-import type { JsonSuggestionStore } from "./suggestionStore";
+import { type JsonSuggestionStore, SUGGEST_TASK_ID } from "./suggestionStore";
 import { parseSuggestions } from "./suggestions";
 import type { JsonTaskStore } from "./taskStore";
 
-// 提案を作る実行は、ふつうのタスクと区別するためにこの ID で記録する
-export const SUGGEST_TASK_ID = "reloqui:suggest";
+export { SUGGEST_TASK_ID };
 
 const maxRecentRuns = 10;
 

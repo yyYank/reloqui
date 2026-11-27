@@ -10,7 +10,11 @@ export type RunTaskDeps = {
 
 export async function runTask(task: Task, { runStore, agent }: RunTaskDeps): Promise<Run> {
   const run = await runStore.start(task.id);
-  const output = await agent(task.prompt);
-  await runStore.succeed(run.id, output);
+  try {
+    const output = await agent(task.prompt);
+    await runStore.succeed(run.id, output);
+  } catch (error) {
+    await runStore.fail(run.id, error instanceof Error ? error.message : String(error));
+  }
   return run;
 }

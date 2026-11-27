@@ -38,4 +38,24 @@ describe("runTask", () => {
       output: "棚卸し結果",
     });
   });
+
+  // エージェントが失敗すると実行がfailedになり、エラー内容が残ることを検証する
+  it("エージェントが失敗すると実行がfailedになりエラー内容が残る", async () => {
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const agent = async (): Promise<string> => {
+      throw new Error("CLIが異常終了した");
+    };
+
+    const run = await runTask(
+      { id: "task-1", title: "朝の棚卸し", prompt: "IssueとPRを確認して" },
+      { runStore, agent },
+    );
+
+    expect(await runStore.get(run.id)).toEqual({
+      id: run.id,
+      taskId: "task-1",
+      status: "failed",
+      error: "CLIが異常終了した",
+    });
+  });
 });

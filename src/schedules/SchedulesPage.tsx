@@ -1,25 +1,13 @@
-import { Calendar, Plus } from "lucide-react";
+import { Calendar, Plus, Save, Trash2, X } from "lucide-react";
 import { type SubmitEvent, useEffect, useState } from "react";
-import { type LastRun, lastRunLabel } from "./lastRunLabel";
-
-type AgentName = "claude" | "codex";
-
-type ScheduleEntry = {
-  id: string;
-  title: string;
-  prompt: string;
-  schedule: string;
-  agent: AgentName;
-  cwd?: string;
-  lastRun?: LastRun;
-};
-
-const emptyForm = { title: "", prompt: "", schedule: "09:00", agent: "codex" as AgentName, cwd: "" };
+import { lastRunLabel } from "./lastRunLabel";
+import { type AgentName, emptyForm, type ScheduleEntry, toForm } from "./scheduleForm";
 
 export function SchedulesPage() {
   const [schedules, setSchedules] = useState<ScheduleEntry[]>();
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState<string>();
+  const [editingId, setEditingId] = useState<string>();
   const now = new Date();
 
   const load = () =>
@@ -32,19 +20,44 @@ export function SchedulesPage() {
     load();
   }, []);
 
+  const startEdit = (entry: ScheduleEntry) => {
+    setEditingId(entry.id);
+    setForm(toForm(entry));
+    setError(undefined);
+  };
+
+  const reset = () => {
+    setEditingId(undefined);
+    setForm(emptyForm);
+    setError(undefined);
+  };
+
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(undefined);
-    const res = await fetch("/api/schedules", {
-      method: "POST",
+    const res = await fetch(editingId ? `/api/schedules/${editingId}` : "/api/schedules", {
+      method: editingId ? "PUT" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(form),
     });
     if (!res.ok) {
-      setError((await res.json()).error ?? "登録できませんでした");
+      setError((await res.json()).error ?? "保存できませんでした");
       return;
     }
-    setForm(emptyForm);
+    reset();
+    await load();
+  };
+
+  const remove = async () => {
+    if (!editingId || !window.confirm(`「${form.title}」を削除しますか？過去の実行結果は残ります。`)) {
+      return;
+    }
+    const res = await fetch(`/api/schedules/${editingId}`, { method: "DELETE" });
+    if (!res.ok) {
+      setError("削除できませんでした");
+      return;
+    }
+    reset();
     await load();
   };
 
@@ -57,27 +70,33 @@ export function SchedulesPage() {
         {schedules?.length === 0 && <p className="muted empty">まだ定期実行はありません。</p>}
         <ul>
           {schedules?.map((entry) => (
-            <li key={entry.id} className="schedule-row">
-              <span className="kind-icon">
-                <Calendar size={22} />
-              </span>
-              <span className="schedule-row-body">
-                <span className="inbox-row-head">
-                  <span className="inbox-row-title">{entry.title}</span>
-                  <span className="agent-badge">{entry.agent}</span>
+            <li key={entry.id}>
+              <button
+                type="button"
+                className={`schedule-row ${entry.id === editingId ? "selected" : ""}`}
+                onClick={() => startEdit(entry)}
+              >
+                <span className="kind-icon">
+                  <Calendar size={22} />
                 </span>
-                <span className="inbox-row-excerpt">
-                  毎日 {entry.schedule}・{entry.cwd || "ホーム"}
+                <span className="schedule-row-body">
+                  <span className="inbox-row-head">
+                    <span className="inbox-row-title">{entry.title}</span>
+                    <span className="agent-badge">{entry.agent}</span>
+                  </span>
+                  <span className="inbox-row-excerpt">
+                    毎日 {entry.schedule}・{entry.cwd || "ホーム"}
+                  </span>
+                  <span className="inbox-row-excerpt">前回：{lastRunLabel(entry.lastRun, now)}</span>
                 </span>
-                <span className="inbox-row-excerpt">前回：{lastRunLabel(entry.lastRun, now)}</span>
-              </span>
+              </button>
             </li>
           ))}
         </ul>
       </section>
 
       <section className="schedule-form panel">
-        <h2>新しい定期実行</h2>
+        <h2>{editingId ? "定期実行を編集" : "新しい定期実行"}</h2>
         <form onSubmit={submit}>
           <label>
             名前
@@ -124,9 +143,20 @@ export function SchedulesPage() {
           {error && <p className="form-error">{error}</p>}
           <div className="actions">
             <button type="submit" className="primary">
-              <Plus size={18} />
-              登録する
+              {editingId ? <Save size={18} /> : <Plus size={18} />}
+              {editingId ? "更新する" : "登録する"}
             </button>
+            {editingId && (
+              <>
+                <button type="button" className="secondary" onClick={reset}>
+                  <X size={18} />
+                  キャンセル
+                </button>
+                <button type="button" className="secondary icon-only danger" aria-label="削除" onClick={remove}>
+                  <Trash2 size={20} />
+                </button>
+              </>
+            )}
           </div>
         </form>
       </section>

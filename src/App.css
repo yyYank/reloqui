@@ -399,10 +399,21 @@ p {
 .schedule-row {
   display: flex;
   gap: 18px;
+  width: 100%;
   padding: 18px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
+  text-align: left;
+}
+
+.schedule-row.selected {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.actions .danger {
+  color: var(--review-text);
 }
 
 .schedule-row-body {

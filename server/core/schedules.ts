@@ -42,7 +42,7 @@ function toLastRun(run: Run): ScheduleEntry["lastRun"] {
   return { status: run.status, startedAt: run.startedAt, body: run.error };
 }
 
-function isTime(value: unknown): value is string {
+export function isTime(value: unknown): value is string {
   const match = typeof value === "string" ? /^(\d{2}):(\d{2})$/.exec(value) : null;
   return match !== null && Number(match[1]) < 24 && Number(match[2]) < 60;
 }

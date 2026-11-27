@@ -5,7 +5,7 @@ import { listInbox, runBody } from "./core/inbox";
 import type { JsonProjectStore } from "./core/projectStore";
 import { listProjects, parseNewProject } from "./core/projects";
 import type { JsonRunStore } from "./core/runStore";
-import type { JsonSettingsStore } from "./core/settingsStore";
+import { type JsonSettingsStore, parseSettings } from "./core/settingsStore";
 import { type Agent, runTask } from "./core/runTask";
 import { isDirectory, listSchedules, parseNewSchedule } from "./core/schedules";
 import type { AgentName, JsonTaskStore } from "./core/taskStore";
@@ -22,7 +22,7 @@ const invalidScheduleMessage = "名前・指示文・時刻(HH:MM)・エージ�
 const missingFolderMessage = "作業フォルダが見つかりません";
 const invalidProjectMessage = "名前とパスを指定してください";
 
-export function createApp({ taskStore, runStore, projectStore, agents }: AppDeps) {
+export function createApp({ taskStore, runStore, projectStore, settingsStore, agents }: AppDeps) {
   const app = new Hono().basePath("/api");
 
   app.get("/health", (c) => c.json({ status: "ok" }));
@@ -129,6 +129,17 @@ export function createApp({ taskStore, runStore, projectStore, agents }: AppDeps
   app.delete("/projects/:id", async (c) =>
     (await projectStore.delete(c.req.param("id"))) ? c.body(null, 204) : c.json({ error: "not found" }, 404),
   );
+
+  app.get("/settings", async (c) => c.json(await settingsStore.get()));
+
+  app.put("/settings", async (c) => {
+    const settings = parseSettings(await c.req.json().catch(() => undefined));
+    if (!settings) {
+      return c.json({ error: "提案のオン・オフと時刻(HH:MM)を正しく指定してください" }, 400);
+    }
+    await settingsStore.save(settings);
+    return c.json(settings);
+  });
 
   return app;
 }

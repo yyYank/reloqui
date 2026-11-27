@@ -385,4 +385,26 @@ describe("app", () => {
     expect(await projectStore.list()).toEqual([]);
     expect((await app.request(`/api/projects/${project.id}`, { method: "DELETE" })).status).toBe(404);
   });
+
+  // 設定を読み出して更新でき、正しくない時刻は 400 になることを検証する
+  it("GET・PUT /api/settings で次の一手の提案の設定を変える", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, agents });
+    const put = (body: unknown) =>
+      app.request("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+    expect(await (await app.request("/api/settings")).json()).toEqual({
+      suggestions: { enabled: true, times: ["09:00", "18:00"] },
+    });
+
+    expect((await put({ suggestions: { enabled: false, times: ["18:00", "08:30"] } })).status).toBe(200);
+    expect(await settingsStore.get()).toEqual({ suggestions: { enabled: false, times: ["08:30", "18:00"] } });
+
+    expect((await put({ suggestions: { enabled: true, times: ["25:00"] } })).status).toBe(400);
+    expect((await put({ suggestions: { enabled: "yes", times: [] } })).status).toBe(400);
+    expect(await settingsStore.get()).toEqual({ suggestions: { enabled: false, times: ["08:30", "18:00"] } });
+  });
 });

@@ -29,11 +29,35 @@ describe("runDueTasks", () => {
       prompts.push(prompt);
       return "ok";
     };
+    const agents = { claude: agent, codex: agent };
     const now = new Date(2026, 10, 27, 9, 30);
 
-    await runDueTasks({ taskStore, runStore, agent }, now);
-    await runDueTasks({ taskStore, runStore, agent }, new Date(2026, 10, 27, 9, 31));
+    await runDueTasks({ taskStore, runStore, agents }, now);
+    await runDueTasks({ taskStore, runStore, agents }, new Date(2026, 10, 27, 9, 31));
 
     expect(prompts).toEqual(["棚卸しして"]);
+  });
+
+  // タスクに指定したエージェントで実行され、未指定ならclaudeになることを検証する
+  it("タスクごとに指定したエージェントで実行する", async () => {
+    const taskStore = new JsonTaskStore(join(dir, "tasks.json"));
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    await taskStore.create({ title: "Notion同期", prompt: "同期して", schedule: "09:00", agent: "codex" });
+    await taskStore.create({ title: "朝の棚卸し", prompt: "棚卸しして", schedule: "09:00" });
+    const calls: string[] = [];
+    const agents = {
+      claude: async (prompt: string) => {
+        calls.push(`claude:${prompt}`);
+        return "ok";
+      },
+      codex: async (prompt: string) => {
+        calls.push(`codex:${prompt}`);
+        return "ok";
+      },
+    };
+
+    await runDueTasks({ taskStore, runStore, agents }, new Date(2026, 10, 27, 9, 30));
+
+    expect(calls).toEqual(["codex:同期して", "claude:棚卸しして"]);
   });
 });

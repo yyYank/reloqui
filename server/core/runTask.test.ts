@@ -16,21 +16,21 @@ describe("runTask", () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  // タスクの指示文がエージェントに渡り、成功するとsucceededと出力が記録されることを検証する
+  // タスクの指示文と作業フォルダがエージェントに渡り、成功するとsucceededと出力が記録されることを検証する
   it("エージェントが成功すると実行がsucceededになり出力が残る", async () => {
     const runStore = new JsonRunStore(join(dir, "runs.json"));
-    const prompts: string[] = [];
-    const agent = async (prompt: string) => {
-      prompts.push(prompt);
+    const calls: unknown[] = [];
+    const agent = async (prompt: string, options: unknown) => {
+      calls.push({ prompt, options });
       return "棚卸し結果";
     };
 
     const run = await runTask(
-      { id: "task-1", title: "朝の棚卸し", prompt: "IssueとPRを確認して" },
+      { id: "task-1", title: "朝の棚卸し", prompt: "IssueとPRを確認して", cwd: "/work" },
       { runStore, agent },
     );
 
-    expect(prompts).toEqual(["IssueとPRを確認して"]);
+    expect(calls).toEqual([{ prompt: "IssueとPRを確認して", options: { cwd: "/work" } }]);
     expect(await runStore.get(run.id)).toEqual({
       id: run.id,
       taskId: "task-1",

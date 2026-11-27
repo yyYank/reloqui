@@ -1,12 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { readJsonArray, writeJson } from "./jsonFile";
 
+export type AgentName = "claude" | "codex";
+
 export type Task = {
   id: string;
   title: string;
   prompt: string;
   // "HH:MM"。指定があれば毎日その時刻以降に実行する
   schedule?: string;
+  agent?: AgentName;
+  // エージェントを動かす作業フォルダ。未指定ならホーム
+  cwd?: string;
 };
 
 export type NewTask = Omit<Task, "id">;

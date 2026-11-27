@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app";
 import { createClaudeAgent } from "./core/claudeAgent";
+import { createCodexAgent } from "./core/codexAgent";
 import { runDueTasks } from "./core/runDueTasks";
 import { JsonRunStore } from "./core/runStore";
 import { JsonTaskStore } from "./core/taskStore";
@@ -14,7 +15,7 @@ mkdirSync(dataDir, { recursive: true });
 const deps = {
   taskStore: new JsonTaskStore(join(dataDir, "tasks.json")),
   runStore: new JsonRunStore(join(dataDir, "runs.json")),
-  agent: createClaudeAgent(),
+  agents: { claude: createClaudeAgent(), codex: createCodexAgent() },
 };
 
 // 前回の実行が終わる前に次を始めると JSON の読み書きが競合するので、重ねて動かさない

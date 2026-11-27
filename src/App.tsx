@@ -37,14 +37,22 @@ function useRoute(): Route {
   return route;
 }
 
-function useInbox(): InboxItem[] | undefined {
+// 実行は裏で終わるので、Inbox を開いたときと 30 秒ごとに取り直す
+function useInbox(route: Route): InboxItem[] | undefined {
   const [items, setItems] = useState<InboxItem[]>();
   useEffect(() => {
-    fetch("/api/inbox")
-      .then((res) => res.json())
-      .then((entries: ApiInboxEntry[]) => setItems(entries.map(fromApi)))
-      .catch(() => setItems([]));
-  }, []);
+    if (route !== "inbox") {
+      return;
+    }
+    const load = () =>
+      fetch("/api/inbox")
+        .then((res) => res.json())
+        .then((entries: ApiInboxEntry[]) => setItems(entries.map(fromApi)))
+        .catch(() => setItems([]));
+    load();
+    const timer = setInterval(load, 30_000);
+    return () => clearInterval(timer);
+  }, [route]);
   return items;
 }
 
@@ -102,7 +110,7 @@ function formatClock(date: Date): string {
 
 export function App() {
   const route = useRoute();
-  const items = useInbox();
+  const items = useInbox(route);
   const reviewCount = items?.filter((item) => item.status === "needs-review").length ?? 0;
 
   return (

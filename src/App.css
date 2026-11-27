@@ -485,3 +485,7 @@ p {
 .form-error {
   color: var(--review-text);
 }
+
+.form-notice {
+  color: var(--done-text);
+}

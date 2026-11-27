@@ -1,4 +1,4 @@
-import { Calendar, Plus, Save, Trash2, X } from "lucide-react";
+import { Calendar, Play, Plus, Save, Trash2, X } from "lucide-react";
 import { type SubmitEvent, useEffect, useState } from "react";
 import { lastRunLabel } from "./lastRunLabel";
 import { type AgentName, emptyForm, type ScheduleEntry, toForm } from "./scheduleForm";
@@ -8,6 +8,7 @@ export function SchedulesPage() {
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState<string>();
   const [editingId, setEditingId] = useState<string>();
+  const [notice, setNotice] = useState<string>();
   const now = new Date();
 
   const load = () =>
@@ -24,12 +25,28 @@ export function SchedulesPage() {
     setEditingId(entry.id);
     setForm(toForm(entry));
     setError(undefined);
+    setNotice(undefined);
   };
 
   const reset = () => {
     setEditingId(undefined);
     setForm(emptyForm);
     setError(undefined);
+    setNotice(undefined);
+  };
+
+  const runNow = async () => {
+    if (!editingId) {
+      return;
+    }
+    setError(undefined);
+    const res = await fetch(`/api/schedules/${editingId}/run`, { method: "POST" });
+    if (!res.ok) {
+      setError("実行を始められませんでした");
+      return;
+    }
+    setNotice("実行を始めました。結果は Inbox に届きます。");
+    await load();
   };
 
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
@@ -141,6 +158,7 @@ export function SchedulesPage() {
             />
           </label>
           {error && <p className="form-error">{error}</p>}
+          {notice && <p className="form-notice">{notice}</p>}
           <div className="actions">
             <button type="submit" className="primary">
               {editingId ? <Save size={18} /> : <Plus size={18} />}
@@ -148,6 +166,10 @@ export function SchedulesPage() {
             </button>
             {editingId && (
               <>
+                <button type="button" className="secondary" onClick={runNow}>
+                  <Play size={18} />
+                  今すぐ実行
+                </button>
                 <button type="button" className="secondary" onClick={reset}>
                   <X size={18} />
                   キャンセル

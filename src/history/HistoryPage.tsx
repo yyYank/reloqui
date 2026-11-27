@@ -1,5 +1,6 @@
 import { Clock } from "lucide-react";
 import { useEffect, useState } from "react";
+import { renderMarkdown } from "../markdown/renderMarkdown";
 import { runTimeLabel } from "./runTimeLabel";
 
 type HistoryState = "running" | "done" | "needs-review" | "failed";
@@ -91,7 +92,11 @@ export function HistoryPage() {
             </div>
             <div className="summary">
               <h3>出力</h3>
-              <p>{selected.body || (selected.state === "running" ? "実行中です。" : "出力はありません。")}</p>
+              {selected.body ? (
+                <div className="markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(selected.body) }} />
+              ) : (
+                <p>{selected.state === "running" ? "実行中です。" : "出力はありません。"}</p>
+              )}
             </div>
           </>
         )}

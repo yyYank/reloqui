@@ -19,6 +19,7 @@ import { HistoryPage } from "./history/HistoryPage";
 import { formatInboxTime } from "./inbox/formatInboxTime";
 import { type ApiInboxEntry, fromApi } from "./inbox/fromApi";
 import type { InboxItem, InboxKind, InboxStatus } from "./inbox/types";
+import { renderMarkdown } from "./markdown/renderMarkdown";
 import { parseRoute, type Route } from "./route";
 import { SchedulesPage } from "./schedules/SchedulesPage";
 
@@ -285,7 +286,7 @@ function InboxDetail({ item, now, reload }: { item: InboxItem; now: Date; reload
 
       <div className="summary">
         <h3>サマリー</h3>
-        <p>{item.summary}</p>
+        <div className="markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(item.summary) }} />
       </div>
 
       {item.sections.length > 0 && (

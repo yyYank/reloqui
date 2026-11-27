@@ -1,5 +1,6 @@
 import { Calendar, Copy, Play, Plus, Save, Trash2, X } from "lucide-react";
 import { type SubmitEvent, useEffect, useState } from "react";
+import { renderMarkdown } from "../markdown/renderMarkdown";
 import { lastRunLabel } from "./lastRunLabel";
 import { type Repeat, repeatLabel, weekdayNames } from "./repeatLabel";
 import { type AgentName, duplicateForm, emptyForm, type ScheduleEntry, toForm } from "./scheduleForm";
@@ -252,7 +253,13 @@ export function SchedulesPage() {
         {editing && (
           <div className="last-run">
             <h3>前回の実行：{lastRunLabel(editing.lastRun, now)}</h3>
-            {editing.lastRun?.body && <pre className={editing.lastRun.status}>{editing.lastRun.body}</pre>}
+            {/* 失敗のエラーは CLI の生の出力なので、そのまま等幅で見せる */}
+            {editing.lastRun?.body &&
+              (editing.lastRun.status === "failed" ? (
+                <pre className="failed">{editing.lastRun.body}</pre>
+              ) : (
+                <div className="markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(editing.lastRun.body) }} />
+              ))}
           </div>
         )}
       </section>

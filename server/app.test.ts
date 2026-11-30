@@ -30,7 +30,8 @@ describe("app", () => {
     settingsStore = new JsonSettingsStore(join(dir, "settings.json"));
     suggestionStore = new JsonSuggestionStore(join(dir, "suggestions.json"));
     const agent = async () => "ok";
-    runners = { claude: createAgentRunner({ ask: agent }), codex: createAgentRunner({ ask: agent }) };
+    const runner = createAgentRunner({ ask: agent });
+    runners = { claude: runner, codex: runner, sh: runner, bash: runner, zsh: runner };
   });
 
   afterEach(async () => {
@@ -133,6 +134,20 @@ describe("app", () => {
         },
       },
     ]);
+  });
+
+  // AI を介さないシェルの種類（sh / bash / zsh）も、エージェントとして登録できることを検証する
+  it("POST /api/schedules でシェルを指定して登録できる", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+
+    const created = await app.request("/api/schedules", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "git pull", prompt: "git pull", schedule: "09:00", agent: "zsh", cwd: dir }),
+    });
+
+    expect(created.status).toBe(201);
+    expect(await created.json()).toMatchObject({ agent: "zsh" });
   });
 
   // 時刻やエージェントが正しくない登録は 400 で断ることを検証する

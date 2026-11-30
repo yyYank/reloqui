@@ -5,8 +5,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { withStatusInstruction } from "./outcome";
 import { runDueTasks } from "./runDueTasks";
 import { JsonRunStore } from "./runStore";
-import { createAgentRunner } from "./runTask";
+import { createAgentRunner, type Runner } from "./runTask";
 import { JsonTaskStore } from "./taskStore";
+
+// どのエージェント名で呼ばれても同じ実行方法で動かす
+function sameRunners(runner: Runner) {
+  return { claude: runner, codex: runner, sh: runner, bash: runner, zsh: runner };
+}
 
 describe("runDueTasks", () => {
   let dir: string;
@@ -31,7 +36,7 @@ describe("runDueTasks", () => {
       prompts.push(prompt);
       return "ok";
     };
-    const runners = { claude: createAgentRunner({ ask: agent }), codex: createAgentRunner({ ask: agent }) };
+    const runners = sameRunners(createAgentRunner({ ask: agent }));
     const now = new Date(2026, 10, 27, 9, 30);
 
     await runDueTasks({ taskStore, runStore, runners }, now);
@@ -48,6 +53,7 @@ describe("runDueTasks", () => {
     await taskStore.create({ title: "朝の棚卸し", prompt: "棚卸しして", schedule: "09:00" });
     const calls: string[] = [];
     const runners = {
+      ...sameRunners(createAgentRunner({ ask: async () => "ok" })),
       claude: createAgentRunner({
         ask: async (prompt: string) => {
           calls.push(`claude:${prompt}`);
@@ -97,7 +103,7 @@ describe("runDueTasks", () => {
       {
         taskStore,
         runStore,
-        runners: { claude: createAgentRunner({ ask: agent }), codex: createAgentRunner({ ask: agent }) },
+        runners: sameRunners(createAgentRunner({ ask: agent })),
       },
       new Date(2026, 10, 27, 9, 30),
     );

@@ -4,7 +4,7 @@ import type { JsonRunStore, Run } from "./runStore";
 import type { Repeat } from "./schedule";
 import type { AgentName, JsonTaskStore, NewTask, Task } from "./taskStore";
 
-const agentNames: AgentName[] = ["claude", "codex"];
+const agentNames: AgentName[] = ["claude", "codex", "sh", "bash", "zsh"];
 
 export type ScheduleEntry = Task & {
   agent: AgentName;

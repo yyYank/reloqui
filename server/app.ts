@@ -9,8 +9,9 @@ import { type JsonSettingsStore, parseSettings } from "./core/settingsStore";
 import type { JsonSuggestionStore } from "./core/suggestionStore";
 import { type Runner, runTask } from "./core/runTask";
 import { isDirectory, listSchedules, parseNewSchedule } from "./core/schedules";
-import { isShell } from "./core/shellRunner";
-import type { AgentName, JsonTaskStore } from "./core/taskStore";
+import { planCommands } from "./core/commandLine";
+import { isCommand } from "./core/commandRunner";
+import type { AgentName, JsonTaskStore, NewTask } from "./core/taskStore";
 
 export type AppDeps = {
   taskStore: JsonTaskStore;
@@ -34,6 +35,15 @@ async function readInstruction(req: { json: () => Promise<unknown> }): Promise<s
 export function createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners }: AppDeps) {
   const app = new Hono().basePath("/api");
 
+  // command ランナーは、登録するときにも許可リストと照らし合わせる。合わなければ理由を返す
+  const commandError = async (input: NewTask): Promise<string | undefined> => {
+    if (!isCommand(input.agent)) {
+      return undefined;
+    }
+    const plan = planCommands(input.prompt, (await settingsStore.get()).commands.allowed);
+    return plan.ok ? undefined : plan.reason;
+  };
+
   app.get("/health", (c) => c.json({ status: "ok" }));
 
   app.get("/inbox", async (c) => c.json(await listInbox({ taskStore, runStore, suggestionStore, projectStore })));
@@ -48,6 +58,10 @@ export function createApp({ taskStore, runStore, projectStore, settingsStore, su
     if (!(await isDirectory(input.cwd))) {
       return c.json({ error: missingFolderMessage }, 400);
     }
+    const error = await commandError(input);
+    if (error) {
+      return c.json({ error }, 400);
+    }
     return c.json(await taskStore.create(input), 201);
   });
 
@@ -58,6 +72,10 @@ export function createApp({ taskStore, runStore, projectStore, settingsStore, su
     }
     if (!(await isDirectory(input.cwd))) {
       return c.json({ error: missingFolderMessage }, 400);
+    }
+    const error = await commandError(input);
+    if (error) {
+      return c.json({ error }, 400);
     }
     const updated = await taskStore.update(c.req.param("id"), input);
     return updated ? c.json(updated) : c.json({ error: "not found" }, 404);
@@ -95,8 +113,8 @@ export function createApp({ taskStore, runStore, projectStore, settingsStore, su
     if (!previous || !task) {
       return c.json({ error: "not found" }, 404);
     }
-    if (isShell(task.agent)) {
-      return c.json({ error: "シェルの実行は続きを頼めません" }, 400);
+    if (isCommand(task.agent)) {
+      return c.json({ error: "コマンドの実行は続きを頼めません" }, 400);
     }
     const prompt = continuationPrompt(task.prompt, runBody(previous), await readInstruction(c.req));
     runTask({ ...task, prompt }, { runStore, runner: runners[task.agent ?? "claude"] }).catch((error) => {

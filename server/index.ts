@@ -13,24 +13,24 @@ import { JsonRunStore } from "./core/runStore";
 import { JsonSettingsStore } from "./core/settingsStore";
 import { JsonSuggestionStore } from "./core/suggestionStore";
 import { JsonTaskStore } from "./core/taskStore";
-import { createShellRunner } from "./core/shellRunner";
+import { createCommandRunner } from "./core/commandRunner";
 
 const port = 13100;
 const dataDir = join(process.cwd(), "data");
 mkdirSync(dataDir, { recursive: true });
 
+const settingsStore = new JsonSettingsStore(join(dataDir, "settings.json"));
+
 const deps = {
   taskStore: new JsonTaskStore(join(dataDir, "tasks.json")),
   runStore: new JsonRunStore(join(dataDir, "runs.json")),
   projectStore: new JsonProjectStore(join(dataDir, "projects.json")),
-  settingsStore: new JsonSettingsStore(join(dataDir, "settings.json")),
+  settingsStore,
   suggestionStore: new JsonSuggestionStore(join(dataDir, "suggestions.json")),
   runners: {
     claude: createAgentRunner(createClaudeAgent()),
     codex: createAgentRunner(createCodexAgent()),
-    sh: createShellRunner("sh"),
-    bash: createShellRunner("bash"),
-    zsh: createShellRunner("zsh"),
+    command: createCommandRunner(async () => (await settingsStore.get()).commands.allowed),
   },
 };
 

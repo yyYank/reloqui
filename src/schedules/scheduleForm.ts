@@ -1,7 +1,7 @@
 import type { LastRun } from "./lastRunLabel";
 import type { Repeat } from "./repeatLabel";
 
-export type AgentName = "claude" | "codex" | "sh" | "bash" | "zsh";
+export type AgentName = "claude" | "codex" | "command";
 
 export type ScheduleEntry = {
   id: string;
@@ -47,13 +47,11 @@ export function duplicateForm(form: ScheduleForm): ScheduleForm {
   return { ...form, title: `${form.title}（コピー）` };
 }
 
-const shellNames: AgentName[] = ["sh", "bash", "zsh"];
-
-export function isShell(agent: AgentName): boolean {
-  return shellNames.includes(agent);
+export function isCommand(agent: AgentName): boolean {
+  return agent === "command";
 }
 
-// シェルを選んだときは AI への指示文ではなく、そのまま動かすコマンドを書く
+// command を選んだときは AI への指示文ではなく、そのまま動かすコマンドを書く
 export function promptLabel(agent: AgentName): string {
-  return isShell(agent) ? "コマンド" : "指示文";
+  return isCommand(agent) ? "コマンド" : "指示文";
 }

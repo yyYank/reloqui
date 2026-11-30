@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readJsonArray, writeJson } from "./jsonFile";
 import type { Repeat } from "./schedule";
 
-export type AgentName = "claude" | "codex" | "sh" | "bash" | "zsh";
+export type AgentName = "claude" | "codex" | "command";
 
 export type Task = {
   id: string;
@@ -19,6 +19,13 @@ export type Task = {
 
 export type NewTask = Omit<Task, "id">;
 
+const legacyShells = ["sh", "bash", "zsh"];
+
+// シェルを通して動かしていた頃の sh / bash / zsh は、許可リストで照らし合わせる command として扱う
+function withCurrentAgent(task: Task): Task {
+  return legacyShells.includes(task.agent ?? "") ? { ...task, agent: "command" } : task;
+}
+
 export class JsonTaskStore {
   constructor(private readonly filePath: string) {}
 
@@ -30,7 +37,7 @@ export class JsonTaskStore {
   }
 
   async list(): Promise<Task[]> {
-    return readJsonArray<Task>(this.filePath);
+    return (await readJsonArray<Task>(this.filePath)).map(withCurrentAgent);
   }
 
   async update(id: string, input: NewTask): Promise<Task | undefined> {

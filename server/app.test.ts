@@ -31,7 +31,7 @@ describe("app", () => {
     suggestionStore = new JsonSuggestionStore(join(dir, "suggestions.json"));
     const agent = async () => "ok";
     const runner = createAgentRunner({ ask: agent });
-    runners = { claude: runner, codex: runner, sh: runner, bash: runner, zsh: runner };
+    runners = { claude: runner, codex: runner, command: runner };
   });
 
   afterEach(async () => {
@@ -139,18 +139,26 @@ describe("app", () => {
     ]);
   });
 
-  // AI を介さないシェルの種類（sh / bash / zsh）も、エージェントとして登録できることを検証する
-  it("POST /api/schedules でシェルを指定して登録できる", async () => {
+  // AI を介さない command ランナーは、許可したコマンドだけなら登録でき、許可していないコマンドやシェルの記号を含む行は 400 で理由つきで断ることを検証する
+  it("POST /api/schedules で command ランナーは許可したコマンドだけ登録できる", async () => {
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const post = (prompt: string) =>
+      app.request("/api/schedules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: "git pull", prompt, schedule: "09:00", agent: "command", cwd: dir }),
+      });
 
-    const created = await app.request("/api/schedules", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: "git pull", prompt: "git pull", schedule: "09:00", agent: "zsh", cwd: dir }),
-    });
+    const created = await post("git fetch\ngit pull");
+    const denied = await post("git fetch\nrm -rf logs");
+    const injected = await post("git pull; rm -rf ~");
 
     expect(created.status).toBe(201);
-    expect(await created.json()).toMatchObject({ agent: "zsh" });
+    expect(await created.json()).toMatchObject({ agent: "command" });
+    expect(denied.status).toBe(400);
+    expect((await denied.json()).error).toContain("2行目");
+    expect(injected.status).toBe(400);
+    expect(await taskStore.list()).toHaveLength(1);
   });
 
   // 時刻やエージェントが正しくない登録は 400 で断ることを検証する
@@ -304,10 +312,10 @@ describe("app", () => {
     expect((await app.request("/api/inbox/missing/continue", { method: "POST" })).status).toBe(404);
   });
 
-  // シェルの実行は Inbox で続きを頼めないと示し、続きの実行を頼まれても 400 で断ることを検証する
-  it("シェルの実行は続きを頼めない", async () => {
+  // コマンドの実行は Inbox で続きを頼めないと示し、続きの実行を頼まれても 400 で断ることを検証する
+  it("コマンドの実行は続きを頼めない", async () => {
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
-    const task = await taskStore.create({ title: "git pull", prompt: "git pull", agent: "zsh" });
+    const task = await taskStore.create({ title: "git pull", prompt: "git pull", agent: "command" });
     const run = await runStore.start(task.id);
     await runStore.succeed(run.id, "Already up to date.", new Date(), "done");
 

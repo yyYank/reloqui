@@ -1,7 +1,7 @@
 import { outcomeOf, stripStatusLine } from "./outcome";
 import type { JsonProjectStore } from "./projectStore";
 import type { JsonRunStore, Run } from "./runStore";
-import { isShell } from "./shellRunner";
+import { isCommand } from "./commandRunner";
 import { type JsonSuggestionStore, SUGGEST_TASK_ID, type Suggestion } from "./suggestionStore";
 import type { JsonTaskStore } from "./taskStore";
 
@@ -59,7 +59,7 @@ export async function listInbox({
       title: isSuggestRun ? "次の一手の提案" : (task?.title ?? "削除されたタスク"),
       status: run.status === "succeeded" ? outcomeOf(run) : "needs-review",
       body: runBody(run),
-      canContinue: !isShell(task?.agent),
+      canContinue: !isCommand(task?.agent),
       startedAt: run.startedAt,
       finishedAt: run.finishedAt,
     });

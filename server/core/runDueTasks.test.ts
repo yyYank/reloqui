@@ -10,7 +10,7 @@ import { JsonTaskStore } from "./taskStore";
 
 // どのエージェント名で呼ばれても同じ実行方法で動かす
 function sameRunners(runner: Runner) {
-  return { claude: runner, codex: runner, sh: runner, bash: runner, zsh: runner };
+  return { claude: runner, codex: runner, command: runner };
 }
 
 describe("runDueTasks", () => {

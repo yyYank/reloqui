@@ -42,10 +42,9 @@ describe("duplicateForm", () => {
 });
 
 describe("promptLabel", () => {
-  // シェルを選んだときだけ、入力欄の名前を「コマンド」にすることを検証する
-  it("シェルならコマンド、AIなら指示文と表示する", () => {
-    expect(promptLabel("zsh")).toBe("コマンド");
-    expect(promptLabel("sh")).toBe("コマンド");
+  // command を選んだときだけ、入力欄の名前を「コマンド」にすることを検証する
+  it("commandならコマンド、AIなら指示文と表示する", () => {
+    expect(promptLabel("command")).toBe("コマンド");
     expect(promptLabel("codex")).toBe("指示文");
   });
 });

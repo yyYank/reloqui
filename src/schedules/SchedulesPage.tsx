@@ -8,7 +8,7 @@ import {
   type AgentName,
   duplicateForm,
   emptyForm,
-  isShell,
+  isCommand,
   promptLabel,
   type ScheduleEntry,
   toForm,
@@ -185,8 +185,8 @@ export function SchedulesPage() {
               value={form.prompt}
               onChange={(e) => setForm({ ...form, prompt: e.target.value })}
               placeholder={
-                isShell(form.agent)
-                  ? "git pull --ff-only"
+                isCommand(form.agent)
+                  ? "git fetch\ngit pull"
                   : "NotionのタスクとGitHubのPR・Issueを確認し、ステータスを同期して"
               }
             />
@@ -245,9 +245,7 @@ export function SchedulesPage() {
               <select value={form.agent} onChange={(e) => setForm({ ...form, agent: e.target.value as AgentName })}>
                 <option value="codex">codex</option>
                 <option value="claude">claude</option>
-                <option value="sh">sh（AI を介さない）</option>
-                <option value="bash">bash（AI を介さない）</option>
-                <option value="zsh">zsh（AI を介さない）</option>
+                <option value="command">command（AI を介さない）</option>
               </select>
             </label>
           </div>

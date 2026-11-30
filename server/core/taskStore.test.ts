@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -46,5 +46,15 @@ describe("JsonTaskStore", () => {
     expect(await store.list()).toEqual([]);
     expect(await store.delete(task.id)).toBe(false);
     expect(await store.update(task.id, { title: "a", prompt: "b" })).toBeUndefined();
+  });
+
+  // シェルを通して動かしていた頃の sh / bash / zsh のタスクは、許可リストで照らし合わせる command として読むことを検証する
+  it("古い sh・bash・zsh のタスクは command として読む", async () => {
+    const path = join(dir, "tasks.json");
+    await writeFile(path, JSON.stringify([{ id: "t-1", title: "git pull", prompt: "git pull", agent: "zsh" }]));
+
+    expect(await new JsonTaskStore(path).list()).toEqual([
+      { id: "t-1", title: "git pull", prompt: "git pull", agent: "command" },
+    ]);
   });
 });

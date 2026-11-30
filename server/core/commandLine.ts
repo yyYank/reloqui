@@ -69,3 +69,24 @@ export function isAllowed(argv: string[], allowed: string[]): boolean {
     );
   });
 }
+
+export type PlannedCommands = { ok: true; commands: string[][] } | { ok: false; reason: string };
+
+// 実行する前にすべての行を読み、許可リストと照らし合わせる。1行でも合わなければ何も動かさない
+export function planCommands(text: string, allowed: string[]): PlannedCommands {
+  const commands: string[][] = [];
+  for (const [index, line] of text.split(/\r?\n/).entries()) {
+    const parsed = parseCommandLine(line);
+    if (!parsed.ok) {
+      return { ok: false, reason: `${index + 1}行目：${parsed.reason}` };
+    }
+    if (parsed.argv.length === 0) {
+      continue;
+    }
+    if (!isAllowed(parsed.argv, allowed)) {
+      return { ok: false, reason: `${index + 1}行目：許可していないコマンドです（${parsed.argv.join(" ")}）` };
+    }
+    commands.push(parsed.argv);
+  }
+  return commands.length > 0 ? { ok: true, commands } : { ok: false, reason: "コマンドがありません" };
+}

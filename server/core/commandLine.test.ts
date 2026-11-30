@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAllowed, parseCommandLine, parseCommands } from "./commandLine";
+import { isAllowed, parseCommandLine, parseCommands, planCommands } from "./commandLine";
 
 describe("parseCommandLine", () => {
   // 空白（スペース・タブ）で語に分け、連続した空白は1つの区切りとして扱うことを検証する
@@ -96,5 +96,33 @@ describe("isAllowed", () => {
     expect(isAllowed(["git", "pull", "--upload-pack=touch /tmp/x"], allowed)).toBe(false);
     expect(isAllowed(["ls", "-la"], allowed)).toBe(false);
     expect(isAllowed(["mkdir", "-p", "-m", "777", "x"], allowed)).toBe(false);
+  });
+});
+
+describe("planCommands", () => {
+  const allowed = ["git pull", "git fetch"];
+
+  // すべての行が許可リストに合えば、行ごとのコマンドを返すことを検証する
+  it("許可したコマンドだけなら実行するコマンドを返す", () => {
+    expect(planCommands("git fetch\ngit pull origin main", allowed)).toEqual({
+      ok: true,
+      commands: [
+        ["git", "fetch"],
+        ["git", "pull", "origin", "main"],
+      ],
+    });
+  });
+
+  // 許可していない行・シェルの記号を含む行・コマンドが1つもない場合は、何行目の何が問題かを返して断ることを検証する
+  it("許可していない行や読めない行があれば理由つきで断る", () => {
+    expect(planCommands("git fetch\nrm -rf logs", allowed)).toEqual({
+      ok: false,
+      reason: "2行目：許可していないコマンドです（rm -rf logs）",
+    });
+    expect(planCommands("git pull; rm -rf ~", allowed)).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining("1行目"),
+    });
+    expect(planCommands("\n  \n", allowed)).toEqual({ ok: false, reason: "コマンドがありません" });
   });
 });

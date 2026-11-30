@@ -3,7 +3,6 @@ import {
   Lightbulb,
   Calendar,
   Clock,
-  Ellipsis,
   FileText,
   Inbox as InboxIcon,
   LayoutPanelLeft,
@@ -14,9 +13,10 @@ import {
   User,
   WandSparkles,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./App.css";
 import { HistoryPage } from "./history/HistoryPage";
+import { archiveUrl, menuPosition, type Point } from "./inbox/contextMenu";
 import { formatInboxTime } from "./inbox/formatInboxTime";
 import { type ApiInboxEntry, fromApi } from "./inbox/fromApi";
 import type { InboxItem, InboxKind, InboxStatus } from "./inbox/types";
@@ -172,8 +172,26 @@ export function App() {
 
 function InboxPage({ items, reload }: { items: InboxItem[] | undefined; reload: () => Promise<void> }) {
   const [selectedId, setSelectedId] = useState<string>();
+  const [menu, setMenu] = useState<{ item: InboxItem; at: Point }>();
+  const [error, setError] = useState<string>();
   const now = new Date();
   const selected = items?.find((item) => item.id === selectedId) ?? items?.[0];
+
+  const archive = async (item: InboxItem) => {
+    setMenu(undefined);
+    setError(undefined);
+    if (!(await postJson(archiveUrl(item)))) {
+      setError("アーカイブできませんでした");
+      return;
+    }
+    await reload();
+  };
+
+  const openMenu = (item: InboxItem, event: MouseEvent) => {
+    event.preventDefault();
+    setSelectedId(item.id);
+    setMenu({ item, at: { x: event.clientX, y: event.clientY } });
+  };
 
   return (
     <>
@@ -182,6 +200,7 @@ function InboxPage({ items, reload }: { items: InboxItem[] | undefined; reload: 
           Inbox <span className="count">{items?.length ?? 0}</span>
         </h1>
         {items?.length === 0 && <p className="muted empty">まだ届いたものはありません。</p>}
+        {error && <p className="form-error">{error}</p>}
         <ul>
           {items?.map((item) => (
             <li key={item.id}>
@@ -190,6 +209,8 @@ function InboxPage({ items, reload }: { items: InboxItem[] | undefined; reload: 
                 now={now}
                 selected={item.id === selected?.id}
                 onSelect={() => setSelectedId(item.id)}
+                onContextMenu={(event) => openMenu(item, event)}
+                onArchive={() => archive(item)}
               />
             </li>
           ))}
@@ -199,7 +220,57 @@ function InboxPage({ items, reload }: { items: InboxItem[] | undefined; reload: 
       <section className="inbox-detail panel">
         {selected && <InboxDetail key={selected.id} item={selected} now={now} reload={reload} />}
       </section>
+
+      {menu && (
+        <InboxContextMenu at={menu.at} onClose={() => setMenu(undefined)} onArchive={() => archive(menu.item)} />
+      )}
     </>
+  );
+}
+
+// 右クリックの位置に出すメニュー。popover で最前面に出すので、ほかの要素に隠れたり切れたりしない
+function InboxContextMenu({ at, onClose, onArchive }: { at: Point; onClose: () => void; onArchive: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState(at);
+
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) {
+      return;
+    }
+    element.showPopover();
+    const { width, height } = element.getBoundingClientRect();
+    setPosition(menuPosition(at, { width, height }, { width: window.innerWidth, height: window.innerHeight }));
+    element.querySelector("button")?.focus();
+  }, [at]);
+
+  useEffect(() => {
+    const closeOutside = (event: PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) {
+        onClose();
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    window.addEventListener("resize", onClose);
+    window.addEventListener("scroll", onClose, true);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("resize", onClose);
+      window.removeEventListener("scroll", onClose, true);
+    };
+  }, [onClose]);
+
+  return (
+    <div ref={ref} popover="manual" className="context-menu" role="menu" style={{ left: position.x, top: position.y }}>
+      <button type="button" role="menuitem" onClick={onArchive}>
+        <Archive size={18} />
+        アーカイブ
+        <kbd>E</kbd>
+      </button>
+    </div>
   );
 }
 
@@ -208,14 +279,29 @@ function InboxRow({
   now,
   selected,
   onSelect,
+  onContextMenu,
+  onArchive,
 }: {
   item: InboxItem;
   now: Date;
   selected: boolean;
   onSelect: () => void;
+  onContextMenu: (event: MouseEvent) => void;
+  onArchive: () => void;
 }) {
   return (
-    <button type="button" className={`inbox-row ${selected ? "selected" : ""}`} onClick={onSelect}>
+    <button
+      type="button"
+      className={`inbox-row ${selected ? "selected" : ""}`}
+      onClick={onSelect}
+      onContextMenu={onContextMenu}
+      // メールソフトと同じく、選んだ項目は e キーでもアーカイブできる
+      onKeyDown={(event) => {
+        if (event.key === "e" && !event.metaKey && !event.ctrlKey && !event.altKey) {
+          onArchive();
+        }
+      }}
+    >
       <span className={`kind-icon ${item.kind}`}>
         <KindIcon kind={item.kind} size={22} />
       </span>
@@ -234,7 +320,6 @@ function InboxRow({
 function InboxDetail({ item, now, reload }: { item: InboxItem; now: Date; reload: () => Promise<void> }) {
   const [instructionOpen, setInstructionOpen] = useState(false);
   const [instruction, setInstruction] = useState("");
-  const [menuOpen, setMenuOpen] = useState(false);
   const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
 
@@ -255,15 +340,6 @@ function InboxDetail({ item, now, reload }: { item: InboxItem; now: Date; reload
       return;
     }
     setNotice("続きの実行を始めました。結果は Inbox に届きます。");
-  };
-
-  const archive = async () => {
-    setMenuOpen(false);
-    if (!(await postJson(`${base}/archive`))) {
-      setError("アーカイブできませんでした");
-      return;
-    }
-    await reload();
   };
 
   const { startedAt, finishedAt } = item.run;
@@ -326,39 +402,18 @@ function InboxDetail({ item, now, reload }: { item: InboxItem; now: Date; reload
       {error && <p className="form-error">{error}</p>}
       {notice && <p className="form-notice">{notice}</p>}
 
-      <div className="actions">
-        {item.canContinue && (
-          <>
-            <button type="button" className="primary" onClick={() => proceed()}>
-              <Play size={18} fill="currentColor" />
-              進める
-            </button>
-            <button type="button" className="secondary" onClick={() => setInstructionOpen(!instructionOpen)}>
-              <WandSparkles size={18} />
-              指示を追加
-            </button>
-          </>
-        )}
-        <div className="more">
-          <button
-            type="button"
-            className="secondary icon-only"
-            aria-label="その他の操作"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(!menuOpen)}
-          >
-            <Ellipsis size={20} />
+      {item.canContinue && (
+        <div className="actions">
+          <button type="button" className="primary" onClick={() => proceed()}>
+            <Play size={18} fill="currentColor" />
+            進める
           </button>
-          {menuOpen && (
-            <div className="more-menu" role="menu">
-              <button type="button" role="menuitem" onClick={archive}>
-                <Archive size={18} />
-                アーカイブ
-              </button>
-            </div>
-          )}
+          <button type="button" className="secondary" onClick={() => setInstructionOpen(!instructionOpen)}>
+            <WandSparkles size={18} />
+            指示を追加
+          </button>
         </div>
-      </div>
+      )}
     </>
   );
 }

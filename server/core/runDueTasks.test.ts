@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { withStatusInstruction } from "./outcome";
 import { runDueTasks } from "./runDueTasks";
 import { JsonRunStore } from "./runStore";
+import { createAgentRunner } from "./runTask";
 import { JsonTaskStore } from "./taskStore";
 
 describe("runDueTasks", () => {
@@ -30,11 +31,11 @@ describe("runDueTasks", () => {
       prompts.push(prompt);
       return "ok";
     };
-    const agents = { claude: agent, codex: agent };
+    const runners = { claude: createAgentRunner(agent), codex: createAgentRunner(agent) };
     const now = new Date(2026, 10, 27, 9, 30);
 
-    await runDueTasks({ taskStore, runStore, agents }, now);
-    await runDueTasks({ taskStore, runStore, agents }, new Date(2026, 10, 27, 9, 31));
+    await runDueTasks({ taskStore, runStore, runners }, now);
+    await runDueTasks({ taskStore, runStore, runners }, new Date(2026, 10, 27, 9, 31));
 
     expect(prompts).toEqual([withStatusInstruction("棚卸しして")]);
   });
@@ -46,18 +47,18 @@ describe("runDueTasks", () => {
     await taskStore.create({ title: "Notion同期", prompt: "同期して", schedule: "09:00", agent: "codex" });
     await taskStore.create({ title: "朝の棚卸し", prompt: "棚卸しして", schedule: "09:00" });
     const calls: string[] = [];
-    const agents = {
-      claude: async (prompt: string) => {
+    const runners = {
+      claude: createAgentRunner(async (prompt: string) => {
         calls.push(`claude:${prompt}`);
         return "ok";
-      },
-      codex: async (prompt: string) => {
+      }),
+      codex: createAgentRunner(async (prompt: string) => {
         calls.push(`codex:${prompt}`);
         return "ok";
-      },
+      }),
     };
 
-    await runDueTasks({ taskStore, runStore, agents }, new Date(2026, 10, 27, 9, 30));
+    await runDueTasks({ taskStore, runStore, runners }, new Date(2026, 10, 27, 9, 30));
 
     expect(calls).toEqual([
       `codex:${withStatusInstruction("同期して")}`,
@@ -88,7 +89,10 @@ describe("runDueTasks", () => {
     };
 
     // 2026-11-27 は金曜日
-    await runDueTasks({ taskStore, runStore, agents: { claude: agent, codex: agent } }, new Date(2026, 10, 27, 9, 30));
+    await runDueTasks(
+      { taskStore, runStore, runners: { claude: createAgentRunner(agent), codex: createAgentRunner(agent) } },
+      new Date(2026, 10, 27, 9, 30),
+    );
 
     expect(prompts).toEqual([withStatusInstruction("金曜")]);
   });

@@ -6,6 +6,7 @@ import { createClaudeAgent } from "./core/claudeAgent";
 import { createCodexAgent } from "./core/codexAgent";
 import { execWithStdin } from "./core/exec";
 import { runDueTasks } from "./core/runDueTasks";
+import { createAgentRunner } from "./core/runTask";
 import { runSuggestions } from "./core/runSuggestions";
 import { JsonProjectStore } from "./core/projectStore";
 import { JsonRunStore } from "./core/runStore";
@@ -23,7 +24,7 @@ const deps = {
   projectStore: new JsonProjectStore(join(dataDir, "projects.json")),
   settingsStore: new JsonSettingsStore(join(dataDir, "settings.json")),
   suggestionStore: new JsonSuggestionStore(join(dataDir, "suggestions.json")),
-  agents: { claude: createClaudeAgent(), codex: createCodexAgent() },
+  runners: { claude: createAgentRunner(createClaudeAgent()), codex: createAgentRunner(createCodexAgent()) },
 };
 
 const suggestDeps = { ...deps, exec: execWithStdin, agent: createCodexAgent(execWithStdin, { readOnly: true }) };

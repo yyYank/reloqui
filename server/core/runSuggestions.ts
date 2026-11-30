@@ -1,9 +1,9 @@
+import type { Agent } from "./agent";
 import type { Exec } from "./exec";
 import { runBody } from "./inbox";
 import { parseOutcome } from "./outcome";
 import type { JsonProjectStore } from "./projectStore";
 import type { JsonRunStore, Run } from "./runStore";
-import type { Agent } from "./runTask";
 import { isDue } from "./schedule";
 import type { JsonSettingsStore } from "./settingsStore";
 import { collectProjectState, type RecentRun, suggestionPrompt } from "./suggestionContext";
@@ -63,7 +63,7 @@ export async function runSuggestions(deps: RunSuggestionsDeps, now: Date): Promi
   try {
     const states = await Promise.all(projects.map((project) => collectProjectState(project, exec)));
     // codex は信頼されたフォルダ（git リポジトリ）でないと動かないので、最初のプロジェクトで動かす
-    const output = await agent(suggestionPrompt(states, await recentRuns(deps)), { cwd: projects[0].path });
+    const output = await agent.ask(suggestionPrompt(states, await recentRuns(deps)), { cwd: projects[0].path });
     await runStore.succeed(run.id, output);
     await suggestionStore.addMany(parseSuggestions(output, projects), run.id);
   } catch (error) {

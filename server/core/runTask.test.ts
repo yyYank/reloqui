@@ -28,7 +28,7 @@ describe("runTask", () => {
 
     const run = await runTask(
       { id: "task-1", title: "朝の棚卸し", prompt: "IssueとPRを確認して", cwd: "/work" },
-      { runStore, runner: createAgentRunner(agent) },
+      { runStore, runner: createAgentRunner({ ask: agent }) },
     );
 
     expect(calls).toEqual([{ prompt: withStatusInstruction("IssueとPRを確認して"), options: { cwd: "/work" } }]);
@@ -51,7 +51,7 @@ describe("runTask", () => {
 
     const run = await runTask(
       { id: "task-1", title: "朝の棚卸し", prompt: "IssueとPRを確認して" },
-      { runStore, runner: createAgentRunner(agent) },
+      { runStore, runner: createAgentRunner({ ask: agent }) },
     );
 
     expect(await runStore.get(run.id)).toEqual({
@@ -74,7 +74,7 @@ describe("runTask", () => {
 
     const run = await runTask(
       { id: "task-1", title: "朝の棚卸し", prompt: "IssueとPRを確認して" },
-      { runStore, runner: createAgentRunner(agent), logError: (message) => logs.push(message) },
+      { runStore, runner: createAgentRunner({ ask: agent }), logError: (message) => logs.push(message) },
     );
 
     expect(logs).toEqual([`[reloqui] 実行に失敗しました: 朝の棚卸し (run ${run.id})\nCLIが異常終了した`]);

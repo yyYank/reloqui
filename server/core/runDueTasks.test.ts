@@ -31,7 +31,7 @@ describe("runDueTasks", () => {
       prompts.push(prompt);
       return "ok";
     };
-    const runners = { claude: createAgentRunner(agent), codex: createAgentRunner(agent) };
+    const runners = { claude: createAgentRunner({ ask: agent }), codex: createAgentRunner({ ask: agent }) };
     const now = new Date(2026, 10, 27, 9, 30);
 
     await runDueTasks({ taskStore, runStore, runners }, now);
@@ -48,13 +48,17 @@ describe("runDueTasks", () => {
     await taskStore.create({ title: "朝の棚卸し", prompt: "棚卸しして", schedule: "09:00" });
     const calls: string[] = [];
     const runners = {
-      claude: createAgentRunner(async (prompt: string) => {
-        calls.push(`claude:${prompt}`);
-        return "ok";
+      claude: createAgentRunner({
+        ask: async (prompt: string) => {
+          calls.push(`claude:${prompt}`);
+          return "ok";
+        },
       }),
-      codex: createAgentRunner(async (prompt: string) => {
-        calls.push(`codex:${prompt}`);
-        return "ok";
+      codex: createAgentRunner({
+        ask: async (prompt: string) => {
+          calls.push(`codex:${prompt}`);
+          return "ok";
+        },
       }),
     };
 
@@ -90,7 +94,11 @@ describe("runDueTasks", () => {
 
     // 2026-11-27 は金曜日
     await runDueTasks(
-      { taskStore, runStore, runners: { claude: createAgentRunner(agent), codex: createAgentRunner(agent) } },
+      {
+        taskStore,
+        runStore,
+        runners: { claude: createAgentRunner({ ask: agent }), codex: createAgentRunner({ ask: agent }) },
+      },
       new Date(2026, 10, 27, 9, 30),
     );
 

@@ -24,9 +24,11 @@ describe("runSuggestions", () => {
       runStore: new JsonRunStore(join(dir, "runs.json")),
       suggestionStore: new JsonSuggestionStore(join(dir, "suggestions.json")),
       exec: async () => ({ stdout: "#12 検索の改善" }),
-      agent: async (prompt) => {
-        prompts.push(prompt);
-        return '```json\n[{"projectId":"PROJECT","title":"PR #12 をレビュー","reason":"止まっている","prompt":"レビューして"}]\n```';
+      agent: {
+        ask: async (prompt) => {
+          prompts.push(prompt);
+          return '```json\n[{"projectId":"PROJECT","title":"PR #12 をレビュー","reason":"止まっている","prompt":"レビューして"}]\n```';
+        },
       },
       logError: () => {},
     };
@@ -40,7 +42,7 @@ describe("runSuggestions", () => {
   it("提案の時刻を過ぎたら1日1回提案を作る", async () => {
     const project = await deps.projectStore.create({ name: "reloqui", path: dir });
     const agent = deps.agent;
-    deps.agent = async (prompt, options) => (await agent(prompt, options)).replace("PROJECT", project.id);
+    deps.agent = { ask: async (prompt, options) => (await agent.ask(prompt, options)).replace("PROJECT", project.id) };
 
     await runSuggestions(deps, new Date(2026, 10, 27, 9, 30));
     await runSuggestions(deps, new Date(2026, 10, 27, 9, 31));
@@ -67,8 +69,10 @@ describe("runSuggestions", () => {
   // エージェントが失敗したら、失敗として記録してログに出すことを検証する
   it("失敗を記録する", async () => {
     await deps.projectStore.create({ name: "reloqui", path: dir });
-    deps.agent = async () => {
-      throw new Error("codex が止まった");
+    deps.agent = {
+      ask: async () => {
+        throw new Error("codex が止まった");
+      },
     };
     const logs: string[] = [];
     deps.logError = (message) => logs.push(message);

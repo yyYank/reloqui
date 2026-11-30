@@ -1,9 +1,8 @@
+import type { Agent } from "./agent";
 import type { ExecOptions } from "./exec";
 import { withStatusInstruction } from "./outcome";
 import type { JsonRunStore, Run } from "./runStore";
 import type { Task } from "./taskStore";
-
-export type Agent = (prompt: string, options: ExecOptions) => Promise<string>;
 
 // タスクをどう実行するか。AI に頼むか、コマンドを直接動かすかは実装ごとに決める
 export interface Runner {
@@ -12,7 +11,7 @@ export interface Runner {
 
 // AI には結果の申告ルールを添えて頼む
 export function createAgentRunner(agent: Agent): Runner {
-  return { run: (prompt, options) => agent(withStatusInstruction(prompt), options) };
+  return { run: (prompt, options) => agent.ask(withStatusInstruction(prompt), options) };
 }
 
 export type RunTaskDeps = {

@@ -10,7 +10,7 @@ describe("createClaudeAgent", () => {
       return { stdout: "棚卸し結果" };
     });
 
-    const output = await agent("-IssueとPRを確認して", { cwd: "/work" });
+    const output = await agent.ask("-IssueとPRを確認して", { cwd: "/work" });
 
     expect(output).toBe("棚卸し結果");
     expect(calls).toEqual([

@@ -10,7 +10,7 @@ describe("createCodexAgent", () => {
       return { stdout: "同期しました" };
     });
 
-    const output = await agent("Notionを同期して", { cwd: "/work" });
+    const output = await agent.ask("Notionを同期して", { cwd: "/work" });
 
     expect(output).toBe("同期しました");
     expect(calls).toEqual([
@@ -34,7 +34,7 @@ describe("createCodexAgent", () => {
       { readOnly: true },
     );
 
-    await agent("提案して", { cwd: "/work" });
+    await agent.ask("提案して", { cwd: "/work" });
 
     expect(calls).toEqual([["exec", "-s", "read-only", "-"]]);
   });

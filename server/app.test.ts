@@ -30,7 +30,7 @@ describe("app", () => {
     settingsStore = new JsonSettingsStore(join(dir, "settings.json"));
     suggestionStore = new JsonSuggestionStore(join(dir, "suggestions.json"));
     const agent = async () => "ok";
-    runners = { claude: createAgentRunner(agent), codex: createAgentRunner(agent) };
+    runners = { claude: createAgentRunner({ ask: agent }), codex: createAgentRunner({ ask: agent }) };
   });
 
   afterEach(async () => {
@@ -208,9 +208,11 @@ describe("app", () => {
   // 今すぐ実行を頼むとすぐ 202 が返り、タスクのエージェントで実行した結果が記録されることを検証する
   it("POST /api/schedules/:id/run で今すぐ実行する", async () => {
     const prompts: string[] = [];
-    runners.codex = createAgentRunner(async (prompt) => {
-      prompts.push(prompt);
-      return "同期しました";
+    runners.codex = createAgentRunner({
+      ask: async (prompt) => {
+        prompts.push(prompt);
+        return "同期しました";
+      },
     });
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
     const task = await taskStore.create({ title: "同期", prompt: "同期して", schedule: "09:00", agent: "codex" });
@@ -254,9 +256,11 @@ describe("app", () => {
   // 前回の結果と追加の指示を添えて同じタスクをもう一度実行し、結果が同じタスクの実行として残ることを検証する
   it("POST /api/inbox/:id/continue で続きを実行する", async () => {
     const prompts: string[] = [];
-    runners.codex = createAgentRunner(async (prompt) => {
-      prompts.push(prompt);
-      return "変更しました\nRELOQUI_STATUS: done";
+    runners.codex = createAgentRunner({
+      ask: async (prompt) => {
+        prompts.push(prompt);
+        return "変更しました\nRELOQUI_STATUS: done";
+      },
     });
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
     const task = await taskStore.create({ title: "同期", prompt: "同期して", agent: "codex" });
@@ -460,9 +464,11 @@ describe("app", () => {
   // 提案を「進める」と、プロジェクトのフォルダでその指示文を実行し、提案は Inbox から外れることを検証する
   it("POST /api/suggestions/:id/accept で提案を実行する", async () => {
     const prompts: { prompt: string; cwd?: string }[] = [];
-    runners.codex = createAgentRunner(async (prompt, options) => {
-      prompts.push({ prompt, cwd: options.cwd });
-      return "レビューしました\nRELOQUI_STATUS: done";
+    runners.codex = createAgentRunner({
+      ask: async (prompt, options) => {
+        prompts.push({ prompt, cwd: options.cwd });
+        return "レビューしました\nRELOQUI_STATUS: done";
+      },
     });
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
     const project = await projectStore.create({ name: "reloqui", path: dir });

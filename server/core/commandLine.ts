@@ -54,3 +54,18 @@ export function parseCommands(text: string): ParsedCommands {
   }
   return { ok: true, commands };
 }
+
+// 先頭が許可した語の並びと一致するときだけ許可する。並びの後ろの - で始まる引数は、
+// git pull --upload-pack=... のようにオプション経由で別のコマンドを動かせるので断る
+export function isAllowed(argv: string[], allowed: string[]): boolean {
+  return allowed.some((entry) => {
+    const parsed = parseCommandLine(entry);
+    if (!parsed.ok || parsed.argv.length === 0 || argv.length < parsed.argv.length) {
+      return false;
+    }
+    const prefix = parsed.argv;
+    return (
+      prefix.every((word, i) => argv[i] === word) && argv.slice(prefix.length).every((arg) => !arg.startsWith("-"))
+    );
+  });
+}

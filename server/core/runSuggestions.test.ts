@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { JsonProjectStore } from "./projectStore";
 import { JsonRunStore } from "./runStore";
 import { runSuggestions, SUGGEST_TASK_ID } from "./runSuggestions";
-import { JsonSettingsStore } from "./settingsStore";
+import { defaultSettings, JsonSettingsStore } from "./settingsStore";
 import { JsonSuggestionStore } from "./suggestionStore";
 import { JsonTaskStore } from "./taskStore";
 
@@ -60,7 +60,7 @@ describe("runSuggestions", () => {
   it("オフのときやプロジェクトがないときは作らない", async () => {
     await runSuggestions(deps, new Date(2026, 10, 27, 9, 30));
     await deps.projectStore.create({ name: "reloqui", path: dir });
-    await deps.settingsStore.save({ suggestions: { enabled: false, times: ["09:00"] } });
+    await deps.settingsStore.save({ ...defaultSettings, suggestions: { enabled: false, times: ["09:00"] } });
     await runSuggestions(deps, new Date(2026, 10, 27, 9, 30));
 
     expect(prompts).toEqual([]);

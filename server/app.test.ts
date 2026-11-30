@@ -446,14 +446,38 @@ describe("app", () => {
 
     expect(await (await app.request("/api/settings")).json()).toEqual({
       suggestions: { enabled: true, times: ["09:00", "18:00"] },
+      commands: { allowed: ["git pull", "git fetch", "ls", "mkdir -p", "mv"] },
     });
 
     expect((await put({ suggestions: { enabled: false, times: ["18:00", "08:30"] } })).status).toBe(200);
-    expect(await settingsStore.get()).toEqual({ suggestions: { enabled: false, times: ["08:30", "18:00"] } });
+    expect((await settingsStore.get()).suggestions).toEqual({ enabled: false, times: ["08:30", "18:00"] });
 
     expect((await put({ suggestions: { enabled: true, times: ["25:00"] } })).status).toBe(400);
     expect((await put({ suggestions: { enabled: "yes", times: [] } })).status).toBe(400);
-    expect(await settingsStore.get()).toEqual({ suggestions: { enabled: false, times: ["08:30", "18:00"] } });
+    expect((await settingsStore.get()).suggestions).toEqual({ enabled: false, times: ["08:30", "18:00"] });
+  });
+
+  // 許可するコマンドを変えられ、送らなければ今の一覧を保ち、シェルの記号を含む項目や空の項目は 400 で断ることを検証する
+  it("PUT /api/settings で許可するコマンドを変える", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const put = (body: unknown) =>
+      app.request("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const suggestions = { enabled: true, times: ["09:00"] };
+
+    expect((await put({ suggestions, commands: { allowed: [" git pull ", "git pull", "npm ci"] } })).status).toBe(200);
+    expect((await settingsStore.get()).commands).toEqual({ allowed: ["git pull", "npm ci"] });
+
+    expect((await put({ suggestions })).status).toBe(200);
+    expect((await settingsStore.get()).commands).toEqual({ allowed: ["git pull", "npm ci"] });
+
+    expect((await put({ suggestions, commands: { allowed: ["ls | sh"] } })).status).toBe(400);
+    expect((await put({ suggestions, commands: { allowed: [" "] } })).status).toBe(400);
+    expect((await put({ suggestions, commands: { allowed: "git pull" } })).status).toBe(400);
+    expect((await settingsStore.get()).commands).toEqual({ allowed: ["git pull", "npm ci"] });
   });
 
   // 提案が Inbox に「提案」として出て、提案を作った実行は失敗したときだけ出ることを検証する

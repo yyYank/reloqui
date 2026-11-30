@@ -140,9 +140,9 @@ export function createApp({ taskStore, runStore, projectStore, settingsStore, su
   app.get("/settings", async (c) => c.json(await settingsStore.get()));
 
   app.put("/settings", async (c) => {
-    const settings = parseSettings(await c.req.json().catch(() => undefined));
+    const settings = parseSettings(await c.req.json().catch(() => undefined), await settingsStore.get());
     if (!settings) {
-      return c.json({ error: "提案のオン・オフと時刻(HH:MM)を正しく指定してください" }, 400);
+      return c.json({ error: "提案のオン・オフと時刻(HH:MM)、許可するコマンドを正しく指定してください" }, 400);
     }
     await settingsStore.save(settings);
     return c.json(settings);

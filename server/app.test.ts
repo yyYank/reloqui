@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type AppDeps, createApp } from "./app";
+import { type AppDeps, createApp as createRawApp } from "./app";
 import { continuationPrompt } from "./core/inbox/continuation";
 import { withStatusInstruction } from "./core/runs/outcome";
 import { JsonProjectStore } from "./core/projects/projectStore";
@@ -12,6 +12,18 @@ import { SUGGEST_TASK_ID } from "./core/suggestions/runSuggestions";
 import { JsonSettingsStore } from "./core/settings/settingsStore";
 import { JsonSuggestionStore } from "./core/suggestions/suggestionStore";
 import { JsonTaskStore } from "./core/schedules/taskStore";
+
+// 画面からのリクエストと同じく、同じ origin から送ったことを示すヘッダーを付けて呼ぶ
+function createApp(deps: AppDeps) {
+  const app = createRawApp(deps);
+  return {
+    request: (path: string, init: RequestInit = {}) =>
+      app.request(path, {
+        ...init,
+        headers: { "Sec-Fetch-Site": "same-origin", ...(init.headers as Record<string, string>) },
+      }),
+  };
+}
 
 describe("app", () => {
   let dir: string;
@@ -36,6 +48,31 @@ describe("app", () => {
 
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
+  });
+
+  // ほかのサイトから送られた書き換えのリクエストは、CSRF として 403 で断ることを検証する
+  it("ほかのサイトからの POST を 403 で断る", async () => {
+    const app = createRawApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const task = await taskStore.create({ title: "同期", prompt: "同期して" });
+    const run = await runStore.start(task.id);
+    await runStore.succeed(run.id, "同期しました");
+
+    const res = await app.request(`/api/inbox/${run.id}/archive`, {
+      method: "POST",
+      headers: { "Sec-Fetch-Site": "cross-site", Origin: "https://evil.example" },
+    });
+
+    expect(res.status).toBe(403);
+    expect((await runStore.get(run.id))?.archivedAt).toBeUndefined();
+  });
+
+  // 別の名前で 127.0.0.1 に向けた DNS rebinding を防ぐため、Host が localhost か 127.0.0.1 でなければ読み取りも 403 で断ることを検証する
+  it("Host が localhost でなければ 403 で断る", async () => {
+    const app = createRawApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+
+    expect((await app.request("http://evil.example/api/inbox")).status).toBe(403);
+    expect((await app.request("http://127.0.0.1:13100/api/health")).status).toBe(200);
+    expect((await app.request("http://localhost:15174/api/health")).status).toBe(200);
   });
 
   // ヘルスチェックAPIが起動確認用のstatusを返すことを検証する

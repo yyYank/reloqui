@@ -58,6 +58,7 @@ setInterval(async () => {
   }
 }, 60_000);
 
-serve({ fetch: createApp(deps).fetch, port }, () => {
-  console.log(`reloqui server listening on http://localhost:${port}`);
+// 手元のブラウザからだけ使うので、同じ LAN のほかの端末からはつながらないようにする
+serve({ fetch: createApp(deps).fetch, port, hostname: "127.0.0.1" }, () => {
+  console.log(`reloqui server listening on http://127.0.0.1:${port}`);
 });

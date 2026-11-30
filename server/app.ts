@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { csrf } from "hono/csrf";
 import { continuationPrompt } from "./core/inbox/continuation";
 import { listHistory } from "./core/history/history";
 import { listInbox, runBody } from "./core/inbox/inbox";
@@ -22,6 +23,7 @@ export type AppDeps = {
   runners: Record<AgentName, Runner>;
 };
 
+const localHosts = ["localhost", "127.0.0.1"];
 const invalidScheduleMessage = "名前・指示文（コマンド）・時刻(HH:MM)・ランナー・作業フォルダを正しく指定してください";
 const missingFolderMessage = "作業フォルダが見つかりません";
 const invalidProjectMessage = "名前とパスを指定してください";
@@ -34,6 +36,16 @@ async function readInstruction(req: { json: () => Promise<unknown> }): Promise<s
 
 export function createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners }: AppDeps) {
   const app = new Hono().basePath("/api");
+
+  // 手元でだけ使う API。別の名前で 127.0.0.1 に向けた DNS rebinding で読まれないように、Host を確かめる
+  app.use(async (c, next) => {
+    if (!localHosts.includes(new URL(c.req.url).hostname)) {
+      return c.json({ error: "forbidden host" }, 403);
+    }
+    await next();
+  });
+  // 開いている別のサイトから書き換えのリクエストを送られないように、同じ origin 以外を断る
+  app.use(csrf());
 
   // command ランナーは、登録するときにも許可リストと照らし合わせる。合わなければ理由を返す
   const commandError = async (input: NewTask): Promise<string | undefined> => {

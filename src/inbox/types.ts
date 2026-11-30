@@ -17,4 +17,6 @@ export type InboxItem = {
   run: { startedAt: Date; finishedAt: Date };
   summary: string;
   sections: InboxSection[];
+  // 前回の結果を添えて続きを頼めるか。シェルの実行では頼めない
+  canContinue: boolean;
 };

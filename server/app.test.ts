@@ -70,6 +70,7 @@ describe("app", () => {
         title: "朝の棚卸し",
         status: "needs-review",
         body: "CLIが異常終了した",
+        canContinue: true,
         startedAt: "2026-11-27T08:00:00.000Z",
         finishedAt: "2026-11-27T08:01:00.000Z",
       },
@@ -79,6 +80,7 @@ describe("app", () => {
         title: "朝の棚卸し",
         status: "done",
         body: "順調です",
+        canContinue: true,
         startedAt: "2026-11-26T08:00:00.000Z",
         finishedAt: "2026-11-26T08:02:00.000Z",
       },
@@ -88,6 +90,7 @@ describe("app", () => {
         title: "朝の棚卸し",
         status: "needs-review",
         body: "モードを指定してください",
+        canContinue: true,
         startedAt: "2026-11-25T08:00:00.000Z",
         finishedAt: "2026-11-25T08:01:00.000Z",
       },
@@ -299,6 +302,20 @@ describe("app", () => {
       withStatusInstruction(continuationPrompt("同期して", "モードを指定してください", "edit モードで進めて")),
     ]);
     expect((await app.request("/api/inbox/missing/continue", { method: "POST" })).status).toBe(404);
+  });
+
+  // シェルの実行は Inbox で続きを頼めないと示し、続きの実行を頼まれても 400 で断ることを検証する
+  it("シェルの実行は続きを頼めない", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const task = await taskStore.create({ title: "git pull", prompt: "git pull", agent: "zsh" });
+    const run = await runStore.start(task.id);
+    await runStore.succeed(run.id, "Already up to date.", new Date(), "done");
+
+    const inbox = await (await app.request("/api/inbox")).json();
+    const res = await app.request(`/api/inbox/${run.id}/continue`, { method: "POST" });
+
+    expect(inbox).toEqual([expect.objectContaining({ id: run.id, status: "done", canContinue: false })]);
+    expect(res.status).toBe(400);
   });
 
   // アーカイブ済みや実行中も含め、すべての実行が開始の新しい順に状態つきで返ることを検証する

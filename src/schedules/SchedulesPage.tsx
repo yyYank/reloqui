@@ -4,7 +4,15 @@ import { renderMarkdown } from "../markdown/renderMarkdown";
 import { folderChoice, type ProjectOption } from "./folderChoice";
 import { lastRunLabel } from "./lastRunLabel";
 import { type Repeat, repeatLabel, weekdayNames } from "./repeatLabel";
-import { type AgentName, duplicateForm, emptyForm, type ScheduleEntry, toForm } from "./scheduleForm";
+import {
+  type AgentName,
+  duplicateForm,
+  emptyForm,
+  isShell,
+  promptLabel,
+  type ScheduleEntry,
+  toForm,
+} from "./scheduleForm";
 
 function defaultRepeat(type: Repeat["type"]): Repeat {
   if (type === "weekly") {
@@ -171,12 +179,16 @@ export function SchedulesPage() {
             />
           </label>
           <label>
-            指示文
+            {promptLabel(form.agent)}
             <textarea
               rows={6}
               value={form.prompt}
               onChange={(e) => setForm({ ...form, prompt: e.target.value })}
-              placeholder="NotionのタスクとGitHubのPR・Issueを確認し、ステータスを同期して"
+              placeholder={
+                isShell(form.agent)
+                  ? "git pull --ff-only"
+                  : "NotionのタスクとGitHubのPR・Issueを確認し、ステータスを同期して"
+              }
             />
           </label>
           <div className="form-row">
@@ -229,10 +241,13 @@ export function SchedulesPage() {
               />
             </label>
             <label>
-              エージェント
+              ランナー
               <select value={form.agent} onChange={(e) => setForm({ ...form, agent: e.target.value as AgentName })}>
                 <option value="codex">codex</option>
                 <option value="claude">claude</option>
+                <option value="sh">sh（AI を介さない）</option>
+                <option value="bash">bash（AI を介さない）</option>
+                <option value="zsh">zsh（AI を介さない）</option>
               </select>
             </label>
           </div>

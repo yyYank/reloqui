@@ -9,6 +9,7 @@ import { type JsonSettingsStore, parseSettings } from "./core/settingsStore";
 import type { JsonSuggestionStore } from "./core/suggestionStore";
 import { type Runner, runTask } from "./core/runTask";
 import { isDirectory, listSchedules, parseNewSchedule } from "./core/schedules";
+import { isShell } from "./core/shellRunner";
 import type { AgentName, JsonTaskStore } from "./core/taskStore";
 
 export type AppDeps = {
@@ -20,7 +21,7 @@ export type AppDeps = {
   runners: Record<AgentName, Runner>;
 };
 
-const invalidScheduleMessage = "名前・指示文・時刻(HH:MM)・エージェント・作業フォルダを正しく指定してください";
+const invalidScheduleMessage = "名前・指示文（コマンド）・時刻(HH:MM)・ランナー・作業フォルダを正しく指定してください";
 const missingFolderMessage = "作業フォルダが見つかりません";
 const invalidProjectMessage = "名前とパスを指定してください";
 
@@ -93,6 +94,9 @@ export function createApp({ taskStore, runStore, projectStore, settingsStore, su
     const task = previous && (await taskStore.get(previous.taskId));
     if (!previous || !task) {
       return c.json({ error: "not found" }, 404);
+    }
+    if (isShell(task.agent)) {
+      return c.json({ error: "シェルの実行は続きを頼めません" }, 400);
     }
     const prompt = continuationPrompt(task.prompt, runBody(previous), await readInstruction(c.req));
     runTask({ ...task, prompt }, { runStore, runner: runners[task.agent ?? "claude"] }).catch((error) => {

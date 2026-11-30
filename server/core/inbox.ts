@@ -1,6 +1,7 @@
 import { outcomeOf, stripStatusLine } from "./outcome";
 import type { JsonProjectStore } from "./projectStore";
 import type { JsonRunStore, Run } from "./runStore";
+import { isShell } from "./shellRunner";
 import { type JsonSuggestionStore, SUGGEST_TASK_ID, type Suggestion } from "./suggestionStore";
 import type { JsonTaskStore } from "./taskStore";
 
@@ -15,6 +16,8 @@ export type InboxEntry = {
   title: string;
   status: "needs-review" | "done" | "suggestion";
   body: string;
+  // 前回の結果を添えて続きを頼めるか。AI を介さないシェルの実行では頼めない
+  canContinue: boolean;
   startedAt: string;
   finishedAt: string;
 };
@@ -49,14 +52,14 @@ export async function listInbox({
     if (isSuggestRun && run.status === "succeeded") {
       continue;
     }
+    const task = tasks.find((t) => t.id === run.taskId);
     entries.push({
       id: run.id,
       kind: "run",
-      title: isSuggestRun
-        ? "次の一手の提案"
-        : (tasks.find((task) => task.id === run.taskId)?.title ?? "削除されたタスク"),
+      title: isSuggestRun ? "次の一手の提案" : (task?.title ?? "削除されたタスク"),
       status: run.status === "succeeded" ? outcomeOf(run) : "needs-review",
       body: runBody(run),
+      canContinue: !isShell(task?.agent),
       startedAt: run.startedAt,
       finishedAt: run.finishedAt,
     });
@@ -72,6 +75,7 @@ export async function listInbox({
       title: suggestion.title,
       status: "suggestion",
       body: suggestionBody(suggestion, project ? `${project.name}（${project.path}）` : "削除されたプロジェクト"),
+      canContinue: true,
       startedAt: suggestion.createdAt,
       finishedAt: suggestion.createdAt,
     });

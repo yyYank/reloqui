@@ -10,6 +10,7 @@ describe("fromApi", () => {
       title: "朝の棚卸し",
       status: "done",
       body: "\n順調です。\n停滞は2件です。",
+      canContinue: false,
       startedAt: "2026-11-27T08:00:00.000Z",
       finishedAt: "2026-11-27T08:02:00.000Z",
     });
@@ -24,6 +25,7 @@ describe("fromApi", () => {
       run: { startedAt: new Date("2026-11-27T08:00:00.000Z"), finishedAt: new Date("2026-11-27T08:02:00.000Z") },
       summary: "\n順調です。\n停滞は2件です。",
       sections: [],
+      canContinue: false,
     });
   });
 
@@ -35,6 +37,7 @@ describe("fromApi", () => {
       title: "PR #12 をレビュー",
       status: "suggestion",
       body: "止まっている",
+      canContinue: true,
       startedAt: "2026-11-27T09:01:00.000Z",
       finishedAt: "2026-11-27T09:01:00.000Z",
     });

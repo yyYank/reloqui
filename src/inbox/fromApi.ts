@@ -6,6 +6,7 @@ export type ApiInboxEntry = {
   title: string;
   status: "needs-review" | "done" | "suggestion";
   body: string;
+  canContinue: boolean;
   startedAt: string;
   finishedAt: string;
 };
@@ -22,5 +23,6 @@ export function fromApi(entry: ApiInboxEntry): InboxItem {
     run: { startedAt: new Date(entry.startedAt), finishedAt },
     summary: entry.body,
     sections: [],
+    canContinue: entry.canContinue,
   };
 }

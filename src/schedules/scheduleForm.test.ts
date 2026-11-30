@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duplicateForm, toForm } from "./scheduleForm";
+import { duplicateForm, promptLabel, toForm } from "./scheduleForm";
 
 describe("toForm", () => {
   // 一覧の項目を編集フォームの値にし、作業フォルダ未指定は空欄にすることを検証する
@@ -38,5 +38,14 @@ describe("duplicateForm", () => {
     };
 
     expect(duplicateForm(form)).toEqual({ ...form, title: "Notion看板の同期（コピー）" });
+  });
+});
+
+describe("promptLabel", () => {
+  // シェルを選んだときだけ、入力欄の名前を「コマンド」にすることを検証する
+  it("シェルならコマンド、AIなら指示文と表示する", () => {
+    expect(promptLabel("zsh")).toBe("コマンド");
+    expect(promptLabel("sh")).toBe("コマンド");
+    expect(promptLabel("codex")).toBe("指示文");
   });
 });

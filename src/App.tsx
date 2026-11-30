@@ -305,7 +305,7 @@ function InboxDetail({ item, now, reload }: { item: InboxItem; now: Date; reload
         </div>
       )}
 
-      {instructionOpen && (
+      {item.canContinue && instructionOpen && (
         <div className="instruction">
           <textarea
             rows={4}
@@ -327,14 +327,18 @@ function InboxDetail({ item, now, reload }: { item: InboxItem; now: Date; reload
       {notice && <p className="form-notice">{notice}</p>}
 
       <div className="actions">
-        <button type="button" className="primary" onClick={() => proceed()}>
-          <Play size={18} fill="currentColor" />
-          進める
-        </button>
-        <button type="button" className="secondary" onClick={() => setInstructionOpen(!instructionOpen)}>
-          <WandSparkles size={18} />
-          指示を追加
-        </button>
+        {item.canContinue && (
+          <>
+            <button type="button" className="primary" onClick={() => proceed()}>
+              <Play size={18} fill="currentColor" />
+              進める
+            </button>
+            <button type="button" className="secondary" onClick={() => setInstructionOpen(!instructionOpen)}>
+              <WandSparkles size={18} />
+              指示を追加
+            </button>
+          </>
+        )}
         <div className="more">
           <button
             type="button"

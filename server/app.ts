@@ -9,7 +9,7 @@ import { type JsonSettingsStore, parseSettings } from "./core/settingsStore";
 import type { JsonSuggestionStore } from "./core/suggestionStore";
 import { type Runner, runTask } from "./core/runTask";
 import { isDirectory, listSchedules, parseNewSchedule } from "./core/schedules";
-import { planCommands } from "./core/commandLine";
+import { compile } from "./core/sh";
 import { isCommand } from "./core/commandRunner";
 import type { AgentName, JsonTaskStore, NewTask } from "./core/taskStore";
 
@@ -40,8 +40,8 @@ export function createApp({ taskStore, runStore, projectStore, settingsStore, su
     if (!isCommand(input.agent)) {
       return undefined;
     }
-    const plan = planCommands(input.prompt, (await settingsStore.get()).commands.allowed);
-    return plan.ok ? undefined : plan.reason;
+    const compiled = compile(input.prompt, (await settingsStore.get()).commands.allowed);
+    return compiled.ok ? undefined : compiled.reason;
   };
 
   app.get("/health", (c) => c.json({ status: "ok" }));

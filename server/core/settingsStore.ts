@@ -1,6 +1,6 @@
-import { parseCommandLine } from "./commandLine";
 import { readJson, writeJson } from "./jsonFile";
 import { isTime } from "./schedules";
+import { parseAllowedEntry } from "./sh/validator";
 
 export type Settings = {
   // 次の一手の提案を、毎日 times の時刻に作るかどうか
@@ -33,12 +33,7 @@ function parseAllowedCommands(allowed: unknown): string[] | undefined {
     return undefined;
   }
   const entries = allowed.map((entry) => entry.trim());
-  if (
-    !entries.every((entry) => {
-      const parsed = parseCommandLine(entry);
-      return parsed.ok && parsed.argv.length > 0;
-    })
-  ) {
+  if (!entries.every((entry) => parseAllowedEntry(entry) !== undefined)) {
     return undefined;
   }
   return [...new Set(entries)];

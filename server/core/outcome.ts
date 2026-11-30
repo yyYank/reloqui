@@ -29,3 +29,8 @@ export function stripStatusLine(output: string): string {
   const all = lines(output);
   return statusLine.test(all.at(-1)?.trim() ?? "") ? all.slice(0, -1).join("\n").trimEnd() : output;
 }
+
+// 実行した時点で判定した結果を使う。古い実行には無いので出力から判定する
+export function outcomeOf(run: { output?: string; outcome?: Outcome }): Outcome {
+  return run.outcome ?? parseOutcome(run.output ?? "");
+}

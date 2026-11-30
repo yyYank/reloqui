@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOutcome, stripStatusLine, withStatusInstruction } from "./outcome";
+import { outcomeOf, parseOutcome, stripStatusLine, withStatusInstruction } from "./outcome";
 
 describe("outcome", () => {
   // 指示文の後ろに、質問せず進めて最後の行で結果を申告するよう付け足すことを検証する
@@ -23,5 +23,12 @@ describe("outcome", () => {
   it("申告の行を取り除く", () => {
     expect(stripStatusLine("3件を変更しました\nRELOQUI_STATUS: done\n")).toBe("3件を変更しました");
     expect(stripStatusLine("申告なし")).toBe("申告なし");
+  });
+
+  // 実行した時点で保存した結果があればそれを使い、無い古い実行は出力の申告から判定することを検証する
+  it("保存した結果を優先し、無ければ出力から判定する", () => {
+    expect(outcomeOf({ output: "3件を整理しました", outcome: "done" })).toBe("done");
+    expect(outcomeOf({ output: "3件を整理しました\nRELOQUI_STATUS: done" })).toBe("done");
+    expect(outcomeOf({ output: "3件を整理しました" })).toBe("needs-review");
   });
 });

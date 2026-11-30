@@ -1,5 +1,5 @@
 import { runBody } from "./inbox";
-import { parseOutcome } from "./outcome";
+import { outcomeOf } from "./outcome";
 import type { JsonRunStore, Run } from "./runStore";
 import type { JsonTaskStore } from "./taskStore";
 
@@ -17,7 +17,7 @@ export type HistoryEntry = {
 
 function stateOf(run: Run): HistoryState {
   if (run.status === "succeeded") {
-    return parseOutcome(run.output ?? "");
+    return outcomeOf(run);
   }
   return run.status;
 }

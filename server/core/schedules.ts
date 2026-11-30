@@ -1,5 +1,5 @@
 import { stat } from "node:fs/promises";
-import { type Outcome, parseOutcome, stripStatusLine } from "./outcome";
+import { type Outcome, outcomeOf, stripStatusLine } from "./outcome";
 import type { JsonRunStore, Run } from "./runStore";
 import type { Repeat } from "./schedule";
 import type { AgentName, JsonTaskStore, NewTask, Task } from "./taskStore";
@@ -34,7 +34,7 @@ function toLastRun(run: Run): ScheduleEntry["lastRun"] {
     const output = run.output ?? "";
     return {
       status: run.status,
-      outcome: parseOutcome(output),
+      outcome: outcomeOf(run),
       startedAt: run.startedAt,
       body: stripStatusLine(output),
     };

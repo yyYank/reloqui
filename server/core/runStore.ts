@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readJsonArray, writeJson } from "./jsonFile";
+import type { Outcome } from "./outcome";
 
 export type RunStatus = "running" | "succeeded" | "failed";
 
@@ -11,6 +12,8 @@ export type Run = {
   finishedAt?: string;
   archivedAt?: string;
   output?: string;
+  // 実行した時点で判定した結果。古い実行には無い
+  outcome?: Outcome;
   error?: string;
 };
 
@@ -24,8 +27,8 @@ export class JsonRunStore {
     return run;
   }
 
-  async succeed(id: string, output: string, now = new Date()): Promise<void> {
-    await this.update(id, { status: "succeeded", finishedAt: now.toISOString(), output });
+  async succeed(id: string, output: string, now = new Date(), outcome?: Outcome): Promise<void> {
+    await this.update(id, { status: "succeeded", finishedAt: now.toISOString(), output, ...(outcome && { outcome }) });
   }
 
   async fail(id: string, error: string, now = new Date()): Promise<void> {

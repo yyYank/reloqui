@@ -1,4 +1,4 @@
-import { parseOutcome, stripStatusLine } from "./outcome";
+import { outcomeOf, stripStatusLine } from "./outcome";
 import type { JsonProjectStore } from "./projectStore";
 import type { JsonRunStore, Run } from "./runStore";
 import { type JsonSuggestionStore, SUGGEST_TASK_ID, type Suggestion } from "./suggestionStore";
@@ -55,7 +55,7 @@ export async function listInbox({
       title: isSuggestRun
         ? "次の一手の提案"
         : (tasks.find((task) => task.id === run.taskId)?.title ?? "削除されたタスク"),
-      status: run.status === "succeeded" ? parseOutcome(run.output ?? "") : "needs-review",
+      status: run.status === "succeeded" ? outcomeOf(run) : "needs-review",
       body: runBody(run),
       startedAt: run.startedAt,
       finishedAt: run.finishedAt,

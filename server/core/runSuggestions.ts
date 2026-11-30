@@ -1,7 +1,7 @@
 import type { Agent } from "./agent";
 import type { Exec } from "./exec";
 import { runBody } from "./inbox";
-import { parseOutcome } from "./outcome";
+import { outcomeOf } from "./outcome";
 import type { JsonProjectStore } from "./projectStore";
 import type { JsonRunStore, Run } from "./runStore";
 import { isDue } from "./schedule";
@@ -30,7 +30,7 @@ function needsAttention(run: Run): boolean {
   if (run.taskId === SUGGEST_TASK_ID || run.archivedAt) {
     return false;
   }
-  return run.status === "failed" || (run.status === "succeeded" && parseOutcome(run.output ?? "") === "needs-review");
+  return run.status === "failed" || (run.status === "succeeded" && outcomeOf(run) === "needs-review");
 }
 
 async function recentRuns({ taskStore, runStore }: RunSuggestionsDeps): Promise<RecentRun[]> {

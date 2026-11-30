@@ -39,6 +39,7 @@ describe("runTask", () => {
       startedAt: expect.any(String),
       finishedAt: expect.any(String),
       output: "棚卸し結果",
+      outcome: "needs-review",
     });
   });
 
@@ -78,5 +79,26 @@ describe("runTask", () => {
     );
 
     expect(logs).toEqual([`[reloqui] 実行に失敗しました: 朝の棚卸し (run ${run.id})\nCLIが異常終了した`]);
+  });
+
+  // 実行方法が判定した結果を、実行の記録に保存することを検証する
+  it("実行方法が判定した結果を記録に残す", async () => {
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const runner = { run: async () => ({ output: "3件を整理しました", outcome: "done" as const }) };
+
+    const run = await runTask({ id: "task-1", title: "フォルダ整理", prompt: "整理する" }, { runStore, runner });
+
+    expect(await runStore.get(run.id)).toMatchObject({
+      status: "succeeded",
+      output: "3件を整理しました",
+      outcome: "done",
+    });
+  });
+
+  // AI に頼む実行方法は、出力の最後の行の申告から結果を判定することを検証する
+  it("AIの実行方法は申告から結果を判定する", async () => {
+    const runner = createAgentRunner({ ask: async () => "同期しました\nRELOQUI_STATUS: done" });
+
+    expect(await runner.run("同期して", {})).toEqual({ output: "同期しました\nRELOQUI_STATUS: done", outcome: "done" });
   });
 });

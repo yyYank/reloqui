@@ -58,16 +58,30 @@ export function parseCommands(text: string): ParsedCommands {
 // 先頭が許可した語の並びと一致するときだけ許可する。並びの後ろの - で始まる引数は、
 // git pull --upload-pack=... のようにオプション経由で別のコマンドを動かせるので断る
 export function isAllowed(argv: string[], allowed: string[]): boolean {
-  return allowed.some((entry) => {
+  return matchingPrefixes(argv, allowed).some((prefix) => optionAfter(argv, prefix) === undefined);
+}
+
+// 許可リストのうち、先頭の語の並びが argv と一致するもの
+function matchingPrefixes(argv: string[], allowed: string[]): string[][] {
+  return allowed.flatMap((entry) => {
     const parsed = parseCommandLine(entry);
-    if (!parsed.ok || parsed.argv.length === 0 || argv.length < parsed.argv.length) {
-      return false;
-    }
-    const prefix = parsed.argv;
-    return (
-      prefix.every((word, i) => argv[i] === word) && argv.slice(prefix.length).every((arg) => !arg.startsWith("-"))
-    );
+    const matches =
+      parsed.ok &&
+      parsed.argv.length > 0 &&
+      argv.length >= parsed.argv.length &&
+      parsed.argv.every((word, i) => argv[i] === word);
+    return matches ? [parsed.argv] : [];
   });
+}
+
+function optionAfter(argv: string[], prefix: string[]): string | undefined {
+  return argv.slice(prefix.length).find((arg) => arg.startsWith("-"));
+}
+
+// コマンドは許可されているのにオプションで断られたとき、原因のオプションを返す（一番長く一致した並びで見る）
+function deniedOption(argv: string[], allowed: string[]): string | undefined {
+  const longest = matchingPrefixes(argv, allowed).sort((a, b) => b.length - a.length)[0];
+  return longest && optionAfter(argv, longest);
 }
 
 export type PlannedCommands = { ok: true; commands: string[][] } | { ok: false; reason: string };
@@ -84,7 +98,11 @@ export function planCommands(text: string, allowed: string[]): PlannedCommands {
       continue;
     }
     if (!isAllowed(parsed.argv, allowed)) {
-      return { ok: false, reason: `${index + 1}行目：許可していないコマンドです（${parsed.argv.join(" ")}）` };
+      const option = deniedOption(parsed.argv, allowed);
+      const reason = option
+        ? `許可リストにないオプションです（${option}）`
+        : `許可していないコマンドです（${parsed.argv.join(" ")}）`;
+      return { ok: false, reason: `${index + 1}行目：${reason}` };
     }
     commands.push(parsed.argv);
   }

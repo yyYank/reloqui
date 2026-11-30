@@ -125,4 +125,12 @@ describe("planCommands", () => {
     });
     expect(planCommands("\n  \n", allowed)).toEqual({ ok: false, reason: "コマンドがありません" });
   });
+
+  // コマンドは許可しているがオプションが許可リストにないときは、どのオプションが原因かを返すことを検証する
+  it("許可リストにないオプションは、そのオプションを理由に断る", () => {
+    expect(planCommands("ls\nanw tidy --by month", ["ls", "anw"])).toEqual({
+      ok: false,
+      reason: "2行目：許可リストにないオプションです（--by）",
+    });
+  });
 });

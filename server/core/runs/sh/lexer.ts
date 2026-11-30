@@ -1,4 +1,9 @@
-export type Token = { type: "word"; value: string; line: number } | { type: "newline"; line: number };
+export type Operator = "&&" | ";";
+
+export type Token =
+  | { type: "word"; value: string; line: number }
+  | { type: "op"; op: Operator; line: number }
+  | { type: "newline"; line: number };
 
 export type LexResult = { ok: true; tokens: Token[] } | { ok: false; line: number; reason: string };
 
@@ -7,7 +12,7 @@ export interface Lexer {
 }
 
 // シェルを通さずに動かすので、受け付ける文法を絞る。引用符の外で使える文字は許可リストで決め、
-// それ以外（; | & $ ` > < * ~ など）は断る。引用符の中は展開せず、そのまま文字として扱う
+// それ以外（| & $ ` > < * ~ など）は断る。演算子は && と ; だけを受け付ける。引用符の中は展開せず、そのまま文字として扱う
 const plainChar = /^[\p{L}\p{N}_\-./:=@%+,]$/u;
 const blank = /^[ \t]$/;
 
@@ -33,6 +38,13 @@ export const shLexer: Lexer = {
       }
       if (blank.test(char)) {
         endWord();
+        continue;
+      }
+      if (char === ";" || (char === "&" && source[i + 1] === "&")) {
+        endWord();
+        const op = char === ";" ? ";" : "&&";
+        tokens.push({ type: "op", op, line });
+        i += op.length - 1;
         continue;
       }
       if (char === "'" || char === '"') {

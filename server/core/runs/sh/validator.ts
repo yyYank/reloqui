@@ -46,6 +46,13 @@ function deniedOption(argv: string[], allowed: string[]): string | undefined {
 export const allowlistValidator: Validator = {
   validate(script, allowed) {
     for (const { argv, line } of script.commands) {
+      // cd は外部コマンドではなく作業フォルダを変えるだけなので、許可リストに書かなくても使える
+      if (argv[0] === "cd") {
+        if (argv.length !== 2 || argv[1].startsWith("-")) {
+          return { ok: false, line, reason: "cd には移動先のフォルダを1つだけ書いてください" };
+        }
+        continue;
+      }
       if (!isAllowed(argv, allowed)) {
         const option = deniedOption(argv, allowed);
         const reason = option

@@ -27,10 +27,10 @@ describe("shLexer", () => {
   // シェルとして解釈される記号が引用符の外にある行は、実行せずに断ることを検証する
   it("引用符の外にシェルの記号がある行を断る", () => {
     for (const line of [
-      "ls; rm -rf ~",
       "ls | sh",
-      "ls && rm x",
       "ls & ",
+      "ls & x",
+      "ls &",
       "echo $(id)",
       "echo $HOME",
       "echo `id`",
@@ -60,5 +60,20 @@ describe("shLexer", () => {
   // 断った行は何行目かを返すことを検証する
   it("断った行の番号を返す", () => {
     expect(shLexer.tokenize("git fetch\nls | sh")).toMatchObject({ ok: false, line: 2 });
+  });
+
+  // && と ; は引用符の外なら演算子として返し、語の途中にあっても区切りになることを検証する
+  it("&& と ; を演算子として返す", () => {
+    expect(shLexer.tokenize("cd a&&ls; ls")).toEqual({
+      ok: true,
+      tokens: [
+        { type: "word", value: "cd", line: 1 },
+        { type: "word", value: "a", line: 1 },
+        { type: "op", op: "&&", line: 1 },
+        { type: "word", value: "ls", line: 1 },
+        { type: "op", op: ";", line: 1 },
+        { type: "word", value: "ls", line: 1 },
+      ],
+    });
   });
 });

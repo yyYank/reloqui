@@ -32,4 +32,28 @@ describe("shParser", () => {
       },
     });
   });
+
+  // && と ; でも区切り、同じ行のコマンドはどれもその行の番号を持つことを検証する
+  it("&& と ; で区切る", () => {
+    expect(parse("cd screenshot && anw tidy; ls;\nls")).toEqual({
+      ok: true,
+      script: {
+        commands: [
+          { argv: ["cd", "screenshot"], line: 1 },
+          { argv: ["anw", "tidy"], line: 1 },
+          { argv: ["ls"], line: 1 },
+          { argv: ["ls"], line: 2 },
+        ],
+      },
+    });
+  });
+
+  // 演算子の前にコマンドがない、または && の後にコマンドがない場合は、その行の番号を返して断ることを検証する
+  it("演算子の前後にコマンドがなければ断る", () => {
+    expect(parse("&& ls")).toMatchObject({ ok: false, line: 1 });
+    expect(parse("ls\n; ls")).toMatchObject({ ok: false, line: 2 });
+    expect(parse("ls && && ls")).toMatchObject({ ok: false, line: 1 });
+    expect(parse("ls &&")).toMatchObject({ ok: false, line: 1 });
+    expect(parse("ls ; ;")).toMatchObject({ ok: false, line: 1 });
+  });
 });

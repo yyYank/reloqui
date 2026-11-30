@@ -1,3 +1,6 @@
+import { stat } from "node:fs/promises";
+import { homedir } from "node:os";
+import { resolve } from "node:path";
 import { type Exec, type ExecOptions, execWithStdin } from "../exec";
 import type { Script } from "./parser";
 
@@ -5,16 +8,31 @@ export interface Interpreter {
   run(script: Script, options: ExecOptions): Promise<string>;
 }
 
-// 各コマンドはシェルを通さず、コマンドと引数に分けたまま execFile で順に実行する。失敗したらそこで止める
+async function isDirectory(path: string): Promise<boolean> {
+  return (await stat(path).catch(() => undefined))?.isDirectory() === true;
+}
+
+// 各コマンドはシェルを通さず、コマンドと引数に分けたまま execFile で順に実行する。失敗したらそこで止める。
+// cd は builtin として作業フォルダを変え、後のコマンドはそのフォルダで動かす
 export function createInterpreter(exec: Exec = execWithStdin): Interpreter {
   return {
     async run(script, options) {
       const outputs: string[] = [];
+      let cwd = options.cwd || homedir();
       for (const { argv } of script.commands) {
         const [command, ...args] = argv;
         const header = `$ ${argv.join(" ")}`;
         try {
-          const { stdout } = await exec(command, args, "", options);
+          if (command === "cd") {
+            const target = resolve(cwd, args[0]);
+            if (!(await isDirectory(target))) {
+              throw new Error(`フォルダがありません: ${target}`);
+            }
+            cwd = target;
+            outputs.push(header);
+            continue;
+          }
+          const { stdout } = await exec(command, args, "", { ...options, cwd });
           outputs.push(`${header}\n${stdout.trimEnd()}`);
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);

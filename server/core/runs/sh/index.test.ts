@@ -40,4 +40,27 @@ describe("compile", () => {
       reason: "2行目：許可リストにないオプションです（--by）",
     });
   });
+
+  // cd は許可リストに書かなくても使え、移動先が1つでなければ理由つきで断ることを検証する
+  it("cd は許可リストなしで使え、移動先は1つだけ", () => {
+    expect(argvs("cd screenshot && anw tidy", ["anw tidy"])).toEqual({
+      ok: true,
+      commands: [
+        ["cd", "screenshot"],
+        ["anw", "tidy"],
+      ],
+    });
+    expect(compile("ls\ncd", ["ls"])).toEqual({
+      ok: false,
+      reason: "2行目：cd には移動先のフォルダを1つだけ書いてください",
+    });
+    expect(compile("cd a b", [])).toMatchObject({
+      ok: false,
+      reason: "1行目：cd には移動先のフォルダを1つだけ書いてください",
+    });
+    expect(compile("cd -", [])).toMatchObject({
+      ok: false,
+      reason: "1行目：cd には移動先のフォルダを1つだけ書いてください",
+    });
+  });
 });

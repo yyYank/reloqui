@@ -1,4 +1,4 @@
-import { type Exec, type ExecOptions, execWithStdin } from "./exec";
+import { type Exec, type ExecOptions, execWithStdin } from "../exec";
 
 // AI に指示文を渡し、返ってきた文章を受け取る
 export interface Agent {

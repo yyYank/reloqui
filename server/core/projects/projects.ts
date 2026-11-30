@@ -1,5 +1,5 @@
 import type { JsonProjectStore, NewProject, Project } from "./projectStore";
-import type { JsonTaskStore } from "./taskStore";
+import type { JsonTaskStore } from "../schedules/taskStore";
 
 export type ProjectEntry = Project & { scheduleCount: number };
 

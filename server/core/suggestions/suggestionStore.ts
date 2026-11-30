@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readJsonArray, writeJson } from "./jsonFile";
+import { readJsonArray, writeJson } from "../jsonFile";
 import type { SuggestionDraft } from "./suggestions";
 
 // 提案を作る実行は、ふつうのタスクと区別するためにこの ID で記録する

@@ -2,12 +2,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { JsonProjectStore } from "./projectStore";
-import { JsonRunStore } from "./runStore";
+import { JsonProjectStore } from "../projects/projectStore";
+import { JsonRunStore } from "../runs/runStore";
 import { runSuggestions, SUGGEST_TASK_ID } from "./runSuggestions";
-import { defaultSettings, JsonSettingsStore } from "./settingsStore";
+import { defaultSettings, JsonSettingsStore } from "../settings/settingsStore";
 import { JsonSuggestionStore } from "./suggestionStore";
-import { JsonTaskStore } from "./taskStore";
+import { JsonTaskStore } from "../schedules/taskStore";
 
 describe("runSuggestions", () => {
   let dir: string;

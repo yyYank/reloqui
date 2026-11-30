@@ -1,6 +1,6 @@
 import { stat } from "node:fs/promises";
-import { type Outcome, outcomeOf, stripStatusLine } from "./outcome";
-import type { JsonRunStore, Run } from "./runStore";
+import { type Outcome, outcomeOf, stripStatusLine } from "../runs/outcome";
+import type { JsonRunStore, Run } from "../runs/runStore";
 import type { Repeat } from "./schedule";
 import type { AgentName, JsonTaskStore, NewTask, Task } from "./taskStore";
 

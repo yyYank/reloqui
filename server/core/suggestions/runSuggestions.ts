@@ -1,15 +1,15 @@
-import type { Agent } from "./agent";
-import type { Exec } from "./exec";
-import { runBody } from "./inbox";
-import { outcomeOf } from "./outcome";
-import type { JsonProjectStore } from "./projectStore";
-import type { JsonRunStore, Run } from "./runStore";
-import { isDue } from "./schedule";
-import type { JsonSettingsStore } from "./settingsStore";
+import type { Agent } from "../runs/agents/agent";
+import type { Exec } from "../runs/exec";
+import { runBody } from "../inbox/inbox";
+import { outcomeOf } from "../runs/outcome";
+import type { JsonProjectStore } from "../projects/projectStore";
+import type { JsonRunStore, Run } from "../runs/runStore";
+import { isDue } from "../schedules/schedule";
+import type { JsonSettingsStore } from "../settings/settingsStore";
 import { collectProjectState, type RecentRun, suggestionPrompt } from "./suggestionContext";
 import { type JsonSuggestionStore, SUGGEST_TASK_ID } from "./suggestionStore";
 import { parseSuggestions } from "./suggestions";
-import type { JsonTaskStore } from "./taskStore";
+import type { JsonTaskStore } from "../schedules/taskStore";
 
 export { SUGGEST_TASK_ID };
 

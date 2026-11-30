@@ -1,9 +1,9 @@
-import { outcomeOf, stripStatusLine } from "./outcome";
-import type { JsonProjectStore } from "./projectStore";
-import type { JsonRunStore, Run } from "./runStore";
-import { isCommand } from "./commandRunner";
-import { type JsonSuggestionStore, SUGGEST_TASK_ID, type Suggestion } from "./suggestionStore";
-import type { JsonTaskStore } from "./taskStore";
+import { outcomeOf, stripStatusLine } from "../runs/outcome";
+import type { JsonProjectStore } from "../projects/projectStore";
+import type { JsonRunStore, Run } from "../runs/runStore";
+import { isCommand } from "../runs/commandRunner";
+import { type JsonSuggestionStore, SUGGEST_TASK_ID, type Suggestion } from "../suggestions/suggestionStore";
+import type { JsonTaskStore } from "../schedules/taskStore";
 
 // 人間に見せる実行の本文。成功なら申告の行を除いた出力、失敗ならエラー
 export function runBody(run: Run): string {

@@ -1,8 +1,8 @@
-import type { Agent } from "./agent";
+import type { Agent } from "./agents/agent";
 import type { ExecOptions } from "./exec";
 import { type Outcome, parseOutcome, withStatusInstruction } from "./outcome";
 import type { JsonRunStore, Run } from "./runStore";
-import type { Task } from "./taskStore";
+import type { Task } from "../schedules/taskStore";
 
 // タスクをどう実行するか。AI に頼むか、コマンドを直接動かすかは実装ごとに決める
 export type RunResult = { output: string; outcome: Outcome };

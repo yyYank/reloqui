@@ -1,4 +1,4 @@
-import type { Project } from "./projectStore";
+import type { Project } from "../projects/projectStore";
 
 export type SuggestionDraft = {
   projectId: string;

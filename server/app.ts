@@ -1,17 +1,17 @@
 import { Hono } from "hono";
-import { continuationPrompt } from "./core/continuation";
-import { listHistory } from "./core/history";
-import { listInbox, runBody } from "./core/inbox";
-import type { JsonProjectStore } from "./core/projectStore";
-import { listProjects, parseNewProject } from "./core/projects";
-import type { JsonRunStore } from "./core/runStore";
-import { type JsonSettingsStore, parseSettings } from "./core/settingsStore";
-import type { JsonSuggestionStore } from "./core/suggestionStore";
-import { type Runner, runTask } from "./core/runTask";
-import { isDirectory, listSchedules, parseNewSchedule } from "./core/schedules";
-import { compile } from "./core/sh";
-import { isCommand } from "./core/commandRunner";
-import type { AgentName, JsonTaskStore, NewTask } from "./core/taskStore";
+import { continuationPrompt } from "./core/inbox/continuation";
+import { listHistory } from "./core/history/history";
+import { listInbox, runBody } from "./core/inbox/inbox";
+import type { JsonProjectStore } from "./core/projects/projectStore";
+import { listProjects, parseNewProject } from "./core/projects/projects";
+import type { JsonRunStore } from "./core/runs/runStore";
+import { type JsonSettingsStore, parseSettings } from "./core/settings/settingsStore";
+import type { JsonSuggestionStore } from "./core/suggestions/suggestionStore";
+import { type Runner, runTask } from "./core/runs/runTask";
+import { isDirectory, listSchedules, parseNewSchedule } from "./core/schedules/schedules";
+import { compile } from "./core/runs/sh";
+import { isCommand } from "./core/runs/commandRunner";
+import type { AgentName, JsonTaskStore, NewTask } from "./core/schedules/taskStore";
 
 export type AppDeps = {
   taskStore: JsonTaskStore;

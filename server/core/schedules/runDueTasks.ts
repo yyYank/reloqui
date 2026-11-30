@@ -1,5 +1,5 @@
-import type { JsonRunStore } from "./runStore";
-import { type Runner, runTask } from "./runTask";
+import type { JsonRunStore } from "../runs/runStore";
+import { type Runner, runTask } from "../runs/runTask";
 import { isDue } from "./schedule";
 import type { AgentName, JsonTaskStore } from "./taskStore";
 

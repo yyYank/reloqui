@@ -1,6 +1,6 @@
-import { readJson, writeJson } from "./jsonFile";
-import { isTime } from "./schedules";
-import { parseAllowedEntry } from "./sh/validator";
+import { readJson, writeJson } from "../jsonFile";
+import { isTime } from "../schedules/schedules";
+import { parseAllowedEntry } from "../runs/sh/validator";
 
 export type Settings = {
   // 次の一手の提案を、毎日 times の時刻に作るかどうか

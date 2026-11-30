@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readJsonArray, writeJson } from "./jsonFile";
+import { readJsonArray, writeJson } from "../jsonFile";
 import type { Outcome } from "./outcome";
 
 export type RunStatus = "running" | "succeeded" | "failed";

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readJsonArray, writeJson } from "./jsonFile";
+import { readJsonArray, writeJson } from "../jsonFile";
 
 export type Project = {
   id: string;

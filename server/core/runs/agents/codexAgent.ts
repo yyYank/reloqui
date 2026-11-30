@@ -1,5 +1,5 @@
 import { type Agent, createCliAgent } from "./agent";
-import { type Exec, execWithStdin } from "./exec";
+import { type Exec, execWithStdin } from "../exec";
 
 // 既定の読み取り専用 sandbox では gh などの通信や認証が使えないので、作業フォルダへの書き込みと通信を許可する
 const writableSandboxArgs = ["-s", "workspace-write", "-c", "sandbox_workspace_write.network_access=true"];

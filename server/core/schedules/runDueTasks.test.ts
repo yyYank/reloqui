@@ -2,10 +2,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { withStatusInstruction } from "./outcome";
+import { withStatusInstruction } from "../runs/outcome";
 import { runDueTasks } from "./runDueTasks";
-import { JsonRunStore } from "./runStore";
-import { createAgentRunner, type Runner } from "./runTask";
+import { JsonRunStore } from "../runs/runStore";
+import { createAgentRunner, type Runner } from "../runs/runTask";
 import { JsonTaskStore } from "./taskStore";
 
 // どのエージェント名で呼ばれても同じ実行方法で動かす

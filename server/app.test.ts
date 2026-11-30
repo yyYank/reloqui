@@ -3,15 +3,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type AppDeps, createApp } from "./app";
-import { continuationPrompt } from "./core/continuation";
-import { withStatusInstruction } from "./core/outcome";
-import { JsonProjectStore } from "./core/projectStore";
-import { JsonRunStore } from "./core/runStore";
-import { createAgentRunner } from "./core/runTask";
-import { SUGGEST_TASK_ID } from "./core/runSuggestions";
-import { JsonSettingsStore } from "./core/settingsStore";
-import { JsonSuggestionStore } from "./core/suggestionStore";
-import { JsonTaskStore } from "./core/taskStore";
+import { continuationPrompt } from "./core/inbox/continuation";
+import { withStatusInstruction } from "./core/runs/outcome";
+import { JsonProjectStore } from "./core/projects/projectStore";
+import { JsonRunStore } from "./core/runs/runStore";
+import { createAgentRunner } from "./core/runs/runTask";
+import { SUGGEST_TASK_ID } from "./core/suggestions/runSuggestions";
+import { JsonSettingsStore } from "./core/settings/settingsStore";
+import { JsonSuggestionStore } from "./core/suggestions/suggestionStore";
+import { JsonTaskStore } from "./core/schedules/taskStore";
 
 describe("app", () => {
   let dir: string;

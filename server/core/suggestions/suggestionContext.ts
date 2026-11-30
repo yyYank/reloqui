@@ -1,5 +1,5 @@
-import type { Exec } from "./exec";
-import type { Project } from "./projectStore";
+import type { Exec } from "../runs/exec";
+import type { Project } from "../projects/projectStore";
 
 export type ProjectState = {
   project: Project;

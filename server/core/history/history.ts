@@ -1,7 +1,7 @@
-import { runBody } from "./inbox";
-import { outcomeOf } from "./outcome";
-import type { JsonRunStore, Run } from "./runStore";
-import type { JsonTaskStore } from "./taskStore";
+import { runBody } from "../inbox/inbox";
+import { outcomeOf } from "../runs/outcome";
+import type { JsonRunStore, Run } from "../runs/runStore";
+import type { JsonTaskStore } from "../schedules/taskStore";
 
 export type HistoryState = "running" | "done" | "needs-review" | "failed";
 

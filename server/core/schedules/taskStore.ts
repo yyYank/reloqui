@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readJsonArray, writeJson } from "./jsonFile";
+import { readJsonArray, writeJson } from "../jsonFile";
 import type { Repeat } from "./schedule";
 
 export type AgentName = "claude" | "codex" | "command";

@@ -1,14 +1,17 @@
 import { Plus, Save, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { addCommand, removeCommand } from "./commands";
 import { addTime, removeTime } from "./times";
 
 type Settings = {
   suggestions: { enabled: boolean; times: string[] };
+  commands: { allowed: string[] };
 };
 
 export function SettingsPage() {
   const [settings, setSettings] = useState<Settings>();
   const [newTime, setNewTime] = useState("12:00");
+  const [newCommand, setNewCommand] = useState("");
   const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
 
@@ -24,9 +27,18 @@ export function SettingsPage() {
   }
 
   const { enabled, times } = settings.suggestions;
+  const { allowed } = settings.commands;
   const update = (suggestions: Settings["suggestions"]) => {
-    setSettings({ suggestions });
+    setSettings({ ...settings, suggestions });
     setNotice(undefined);
+  };
+  const updateAllowed = (next: string[]) => {
+    setSettings({ ...settings, commands: { allowed: next } });
+    setNotice(undefined);
+  };
+  const addNewCommand = () => {
+    updateAllowed(addCommand(allowed, newCommand));
+    setNewCommand("");
   };
 
   const save = async () => {
@@ -86,6 +98,47 @@ export function SettingsPage() {
             >
               <Plus size={16} />
               時刻を追加
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="settings-section">
+        <h2>AI を介さずに動かせるコマンド</h2>
+        <p className="muted">
+          ランナーに command を選んだスケジュールは、ここにあるコマンドだけを動かせます。シェルは通さず、1
+          行ずつそのまま実行します。git pull と書けば git pull origin main も動かせますが、ここに書いていない -
+          で始まるオプションは使えません。
+        </p>
+
+        <div className="time-list">
+          <ul>
+            {allowed.map((command) => (
+              <li key={command}>
+                <code>{command}</code>
+                <button
+                  type="button"
+                  aria-label={`${command} を外す`}
+                  onClick={() => updateAllowed(removeCommand(allowed, command))}
+                >
+                  <X size={16} />
+                </button>
+              </li>
+            ))}
+            {allowed.length === 0 && (
+              <li className="muted">コマンドがありません（command のスケジュールは動きません）</li>
+            )}
+          </ul>
+          <div className="time-add">
+            <input
+              value={newCommand}
+              onChange={(e) => setNewCommand(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && addNewCommand()}
+              placeholder="git fetch"
+            />
+            <button type="button" className="secondary" onClick={addNewCommand}>
+              <Plus size={16} />
+              コマンドを追加
             </button>
           </div>
         </div>

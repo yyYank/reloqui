@@ -107,6 +107,16 @@ export function createApp({ taskStore, runStore, projectStore, settingsStore, su
     return c.body(null, 204);
   });
 
+  // スナックバーの「元に戻す」から呼ぶ
+  app.post("/inbox/:id/unarchive", async (c) => {
+    const run = await runStore.get(c.req.param("id"));
+    if (!run) {
+      return c.json({ error: "not found" }, 404);
+    }
+    await runStore.unarchive(run.id);
+    return c.body(null, 204);
+  });
+
   app.post("/inbox/:id/continue", async (c) => {
     const previous = await runStore.get(c.req.param("id"));
     const task = previous && (await taskStore.get(previous.taskId));
@@ -194,6 +204,15 @@ export function createApp({ taskStore, runStore, projectStore, settingsStore, su
       return c.json({ error: "not found" }, 404);
     }
     await suggestionStore.update(suggestion.id, { archivedAt: new Date().toISOString() });
+    return c.body(null, 204);
+  });
+
+  app.post("/suggestions/:id/unarchive", async (c) => {
+    const suggestion = await suggestionStore.get(c.req.param("id"));
+    if (!suggestion) {
+      return c.json({ error: "not found" }, 404);
+    }
+    await suggestionStore.update(suggestion.id, { archivedAt: undefined });
     return c.body(null, 204);
   });
 

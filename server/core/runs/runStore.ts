@@ -53,6 +53,10 @@ export class JsonRunStore {
     await this.update(id, { archivedAt: now.toISOString() });
   }
 
+  async unarchive(id: string): Promise<void> {
+    await this.update(id, { archivedAt: undefined });
+  }
+
   async get(id: string): Promise<Run | undefined> {
     return (await this.list()).find((run) => run.id === id);
   }

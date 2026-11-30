@@ -16,7 +16,7 @@ import {
 import { type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./App.css";
 import { HistoryPage } from "./history/HistoryPage";
-import { archiveUrl, menuPosition, type Point } from "./inbox/contextMenu";
+import { archiveUrl, menuPosition, type Point, unarchiveUrl } from "./inbox/contextMenu";
 import { formatInboxTime } from "./inbox/formatInboxTime";
 import { type ApiInboxEntry, fromApi } from "./inbox/fromApi";
 import type { InboxItem, InboxKind, InboxStatus } from "./inbox/types";
@@ -174,6 +174,7 @@ function InboxPage({ items, reload }: { items: InboxItem[] | undefined; reload: 
   const [selectedId, setSelectedId] = useState<string>();
   const [menu, setMenu] = useState<{ item: InboxItem; at: Point }>();
   const [error, setError] = useState<string>();
+  const [archived, setArchived] = useState<InboxItem>();
   const now = new Date();
   const selected = items?.find((item) => item.id === selectedId) ?? items?.[0];
 
@@ -184,6 +185,17 @@ function InboxPage({ items, reload }: { items: InboxItem[] | undefined; reload: 
       setError("アーカイブできませんでした");
       return;
     }
+    setArchived(item);
+    await reload();
+  };
+
+  const undoArchive = async (item: InboxItem) => {
+    setArchived(undefined);
+    if (!(await postJson(unarchiveUrl(item)))) {
+      setError("元に戻せませんでした");
+      return;
+    }
+    setSelectedId(item.id);
     await reload();
   };
 
@@ -224,7 +236,48 @@ function InboxPage({ items, reload }: { items: InboxItem[] | undefined; reload: 
       {menu && (
         <InboxContextMenu at={menu.at} onClose={() => setMenu(undefined)} onArchive={() => archive(menu.item)} />
       )}
+      {archived && (
+        <Snackbar
+          key={archived.id}
+          message="アーカイブしました"
+          actionLabel="元に戻す"
+          onAction={() => undoArchive(archived)}
+          onClose={() => setArchived(undefined)}
+        />
+      )}
     </>
+  );
+}
+
+const snackbarMs = 6000;
+
+// 画面の下に一定時間だけ出す通知。操作を取り消せるようにボタンを1つ添える
+function Snackbar({
+  message,
+  actionLabel,
+  onAction,
+  onClose,
+}: {
+  message: string;
+  actionLabel: string;
+  onAction: () => void;
+  onClose: () => void;
+}) {
+  // 親が描き直されても時間を数え直さないように、最新の onClose は ref で持つ
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const timer = setTimeout(() => closeRef.current(), snackbarMs);
+    return () => clearTimeout(timer);
+  }, []);
+
+  return (
+    <div className="snackbar" role="status">
+      <span>{message}</span>
+      <button type="button" onClick={onAction}>
+        {actionLabel}
+      </button>
+    </div>
   );
 }
 

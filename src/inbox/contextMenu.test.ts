@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { archiveUrl, menuPosition } from "./contextMenu";
+import { archiveUrl, menuPosition, unarchiveUrl } from "./contextMenu";
 
 describe("archiveUrl", () => {
   // 提案は提案の、実行結果は Inbox のアーカイブ先になることを検証する
   it("項目の種類ごとにアーカイブ先を返す", () => {
     expect(archiveUrl({ id: "s-1", kind: "suggestion" })).toBe("/api/suggestions/s-1/archive");
     expect(archiveUrl({ id: "run-1", kind: "report" })).toBe("/api/inbox/run-1/archive");
+  });
+});
+
+describe("unarchiveUrl", () => {
+  // 元に戻すときは、項目の種類ごとにアーカイブを取り消す先を返すことを検証する
+  it("項目の種類ごとにアーカイブの取り消し先を返す", () => {
+    expect(unarchiveUrl({ id: "s-1", kind: "suggestion" })).toBe("/api/suggestions/s-1/unarchive");
+    expect(unarchiveUrl({ id: "run-1", kind: "report" })).toBe("/api/inbox/run-1/unarchive");
   });
 });
 

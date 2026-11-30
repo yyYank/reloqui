@@ -279,6 +279,22 @@ describe("app", () => {
     expect((await app.request("/api/inbox/missing/archive", { method: "POST" })).status).toBe(404);
   });
 
+  // アーカイブを取り消すと Inbox に戻り、存在しない実行は 404 になることを検証する
+  it("POST /api/inbox/:id/unarchive でアーカイブを取り消す", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const task = await taskStore.create({ title: "同期", prompt: "同期して" });
+    const run = await runStore.start(task.id);
+    await runStore.succeed(run.id, "同期しました");
+    await runStore.archive(run.id);
+
+    const res = await app.request(`/api/inbox/${run.id}/unarchive`, { method: "POST" });
+
+    expect(res.status).toBe(204);
+    expect(await (await app.request("/api/inbox")).json()).toEqual([expect.objectContaining({ id: run.id })]);
+    expect((await runStore.get(run.id))?.archivedAt).toBeUndefined();
+    expect((await app.request("/api/inbox/missing/unarchive", { method: "POST" })).status).toBe(404);
+  });
+
   // 前回の結果と追加の指示を添えて同じタスクをもう一度実行し、結果が同じタスクの実行として残ることを検証する
   it("POST /api/inbox/:id/continue で続きを実行する", async () => {
     const prompts: string[] = [];
@@ -573,5 +589,19 @@ describe("app", () => {
     expect((await app.request(`/api/suggestions/${suggestion.id}/archive`, { method: "POST" })).status).toBe(204);
     expect(await (await app.request("/api/inbox")).json()).toEqual([]);
     expect((await app.request("/api/suggestions/missing/archive", { method: "POST" })).status).toBe(404);
+  });
+
+  // 提案のアーカイブを取り消すと Inbox に戻り、存在しない提案は 404 になることを検証する
+  it("POST /api/suggestions/:id/unarchive で提案のアーカイブを取り消す", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const [suggestion] = await suggestionStore.addMany(
+      [{ projectId: "p1", title: "t", reason: "r", prompt: "p" }],
+      "run-0",
+    );
+    await app.request(`/api/suggestions/${suggestion.id}/archive`, { method: "POST" });
+
+    expect((await app.request(`/api/suggestions/${suggestion.id}/unarchive`, { method: "POST" })).status).toBe(204);
+    expect(await (await app.request("/api/inbox")).json()).toEqual([expect.objectContaining({ id: suggestion.id })]);
+    expect((await app.request("/api/suggestions/missing/unarchive", { method: "POST" })).status).toBe(404);
   });
 });

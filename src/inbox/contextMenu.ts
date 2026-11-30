@@ -4,6 +4,10 @@ export function archiveUrl(item: Pick<InboxItem, "id" | "kind">): string {
   return item.kind === "suggestion" ? `/api/suggestions/${item.id}/archive` : `/api/inbox/${item.id}/archive`;
 }
 
+export function unarchiveUrl(item: Pick<InboxItem, "id" | "kind">): string {
+  return archiveUrl(item).replace(/\/archive$/, "/unarchive");
+}
+
 export type Point = { x: number; y: number };
 export type Size = { width: number; height: number };
 

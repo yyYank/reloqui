@@ -4,7 +4,7 @@ import { serve } from "@hono/node-server";
 import { createApp } from "./app";
 import { createClaudeAgent } from "./core/runs/agents/claudeAgent";
 import { createCodexAgent } from "./core/runs/agents/codexAgent";
-import { createOllamaAgent } from "./core/runs/agents/ollamaAgent";
+import { createOllamaRunner } from "./core/runs/ollamaRunner";
 import { execWithStdin } from "./core/runs/exec";
 import { runDueTasks } from "./core/schedules/runDueTasks";
 import { createAgentRunner } from "./core/runs/runTask";
@@ -31,7 +31,7 @@ const deps = {
   runners: {
     claude: createAgentRunner(createClaudeAgent()),
     codex: createAgentRunner(createCodexAgent()),
-    ollama: createAgentRunner(createOllamaAgent()),
+    ollama: createOllamaRunner(dataDir),
     command: createCommandRunner(async () => (await settingsStore.get()).commands.allowed),
   },
 };

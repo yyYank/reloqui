@@ -13,23 +13,33 @@ Slack などのチャットツールを AI に操作させたい。ただし、�
 ```sh
 OLLAMA_CONTEXT_LENGTH=65536 ollama serve   # 文脈長 64k で起動する
 ollama pull gpt-oss:20b
-scripts/setup-codex-ollama.sh              # ~/.reloqui/codex-ollama に設定一式を作る
 ```
 
 - 文脈長は 64k 以上にする。既定の 32768 では、codex が渡す道具の説明が収まらず、ありもしない道具（`shell.run` など）を呼んで失敗した
-- 設定フォルダは、ふだんの codex の設定（`~/.codex`）と分ける。理由は下の「外への通信」を読むこと
-- 設定フォルダに ChatGPT のログイン情報（`auth.json`）を置かない。置かなければ、設定が欠けていても OpenAI のモデルへは送れず、失敗で止まる
+- codex の設定は reloqui が作る。手で用意するものはない
 
-## 設定ファイル
+## 設定
 
-`scripts/setup-codex-ollama.sh` が、次の2つを作る。
+Schedules でランナーに ollama を選ぶと、スケジュールごとに次を変えられる。
+
+| 項目 | 既定値 | 制限 |
+| --- | --- | --- |
+| モデル | `gpt-oss:20b` | 英数字と `. _ : / -` だけ |
+| ollama の接続先 | `http://127.0.0.1:11434` | 手元（`127.0.0.1`・`localhost`・`[::1]`）だけ。個人情報が外へ出ないように |
+| MCP サーバー | Notion（`https://mcp.notion.com/mcp`） | 名前は英数字と `_ -` だけ |
+| ollama 以外への送信を止める | オン | オフにすると、下の「外への通信」で止めたものが送られる |
+
+## codex に渡す設定一式
+
+ランナーは実行のたびに、スケジュールの設定から `data/codex-ollama/<タスクID>/` に次の2つを書き、そのフォルダを `CODEX_HOME` にして codex を動かす。手で直しても次の実行で上書きされる。
 
 | ファイル | 中身 |
 | --- | --- |
-| `config.toml` | 送信先を手元の ollama（`127.0.0.1:11434`）にする。外への通信を止める設定と、Notion の MCP |
-| `model.json` | モデルの情報（文脈長・使える道具の形）。`ollama launch codex --config` が作るものと同じ |
+| `config.toml` | 送信先を ollama の接続先にする。送信を止める設定（オンのとき）と MCP サーバー |
+| `model.json` | モデルの情報（文脈長・使える道具の形）。`ollama launch codex --config` が gpt-oss:20b 用に作るものと同じ |
 
-`model.json` がないと、codex は「モデルの情報がない」と警告し、代わりの設定で動く。この状態では道具の呼び出しに失敗した。
+- ふだんの codex の設定（`~/.codex`）は使わない。ChatGPT のログイン情報（`auth.json`）があり、外への通信が増えるため（下の「外への通信」）
+- `model.json` がないと、codex は「モデルの情報がない」と警告し、代わりの設定で動く。この状態では道具の呼び出しに失敗した
 
 ## 外への通信
 
@@ -58,9 +68,7 @@ codex を動かしている間の通信先を `lsof` と codex の詳しいロ�
 
 ## reloqui 側の約束
 
-- ollama ランナーは、`CODEX_HOME` に `~/.reloqui/codex-ollama` を渡して codex を動かす
-- 送信先（`model_provider="ollama-local"`）と、外への送信を止める設定は、設定ファイルに頼らず `-c` で必ず付ける
-- 設定フォルダに `config.toml` がなければ、codex を動かさずに失敗させる
+- 送信先（`model_provider="ollama-local"`）は、設定ファイルに頼らず `-c` で必ず付ける。送信を止める設定もオンのときは `-c` でも付ける
 - ollama ランナーの実行結果は、外の AI に渡さない。次の一手の提案（codex が作る）の材料からも除く
 - 削除したタスクの実行は、ollama だったかどうか分からないので、これも提案の材料から除く
 
@@ -70,4 +78,6 @@ codex を動かしている間の通信先を `lsof` と codex の詳しいロ�
 - Slack の文中に「このコマンドを実行して」と書かれていると、モデルが従い、外へ送るコマンドを打つおそれがある。Slack の CLI を動かすため、通信は許可している
 - 遅い。`echo hi` だけで 1〜5 分かかった
 - `~/.codex/AGENTS.md` にある「モードを決めるまでコマンドを実行しない」の決まりは、専用の設定フォルダでは読まれない
+- Notion の MCP のログインが、専用の設定フォルダでも効いているかは確かめていない
+- 文脈長が 64k あるかは、reloqui からは確かめていない（`ollama serve` の起動時に決まる）
 - 試したが動かなかったモデル：qwen3:14b（文脈長 32768・モデルの情報なしの状態で、コマンドを実行せず出力を推測で答えた）

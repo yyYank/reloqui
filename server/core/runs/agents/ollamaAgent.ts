@@ -1,17 +1,15 @@
-import { stat } from "node:fs/promises";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import { type Agent, createCliAgent } from "./agent";
 import { type Exec, execWithStdin } from "../exec";
 
 // 個人情報を外のサーバーへ送らないよう、codex の考える役を手元の ollama のモデルに替える。事情は docs/ollama-runner.md
-// ふだんの ~/.codex には ChatGPT のログイン情報があるので使わず、scripts/setup-codex-ollama.sh が作る専用の設定フォルダで動かす
-export const defaultCodexHome = join(homedir(), ".reloqui", "codex-ollama");
+// ふだんの ~/.codex には ChatGPT のログイン情報があるので使わず、reloqui が作る専用の設定フォルダ（codexHome）で動かす
 
-// 設定ファイルに頼らず、送信先を手元の ollama に固定し、外への送信を止める設定を必ず付ける。
+// 送信先は設定ファイルに頼らず、手元の ollama に必ず固定する。
 // 設定フォルダに ollama-local がなければ codex は起動に失敗するので、ほかの送信先へは流れない
-const localOnlyArgs = [
-  ["model_provider", '"ollama-local"'],
+const localProviderArgs = ["-c", 'model_provider="ollama-local"'];
+
+// ollama 以外への送信を止める設定。設定ファイルにも書くが、書き漏れても効くように引数でも付ける
+const blockOutboundArgs = [
   // web 検索は ollama のサーバーで動く
   ["web_search", '"disabled"'],
   ["check_for_update_on_startup", "false"],
@@ -29,24 +27,11 @@ const localOnlyArgs = [
 // slack などの CLI を動かせるように、作業フォルダへの書き込みと通信を許可する
 const writableSandboxArgs = ["-s", "workspace-write", "-c", "sandbox_workspace_write.network_access=true"];
 
-async function hasConfig(codexHome: string): Promise<boolean> {
-  return (await stat(join(codexHome, "config.toml")).catch(() => undefined))?.isFile() === true;
-}
-
 // "-" を渡すと codex exec は指示文を stdin から読む
 export function createOllamaAgent(
   exec: Exec = execWithStdin,
-  { codexHome = defaultCodexHome }: { codexHome?: string } = {},
+  { codexHome, blockOutbound }: { codexHome: string; blockOutbound: boolean },
 ): Agent {
-  const agent = createCliAgent("codex", ["exec", ...localOnlyArgs, ...writableSandboxArgs, "-"], exec, {
-    CODEX_HOME: codexHome,
-  });
-  return {
-    ask: async (prompt, options) => {
-      if (!(await hasConfig(codexHome))) {
-        throw new Error(`${codexHome}/config.toml がありません。scripts/setup-codex-ollama.sh で作ってください`);
-      }
-      return agent.ask(prompt, options);
-    },
-  };
+  const args = ["exec", ...localProviderArgs, ...(blockOutbound ? blockOutboundArgs : []), ...writableSandboxArgs, "-"];
+  return createCliAgent("codex", args, exec, { CODEX_HOME: codexHome });
 }

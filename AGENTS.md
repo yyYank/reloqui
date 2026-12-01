@@ -49,7 +49,7 @@ pnpm build
 - 指示文は stdin で渡す（`claude -p`、`codex exec -`）。argv に入れると `-` で始まる指示文がオプションと解釈される
 - codex は `-s workspace-write -c sandbox_workspace_write.network_access=true` で動かす。既定の読み取り専用 sandbox では gh の認証や通信が使えない
 - codex は git リポジトリ（信頼されたフォルダ）の中でしか動かない。定期実行の作業フォルダは必須で、登録時に実在を確かめる
-- ollama ランナーは、codex の考える役を手元の ollama のモデルに替えたもの。個人情報を外のサーバーへ送らないために使う。ChatGPT のログイン情報を持たない専用の設定フォルダ（`~/.reloqui/codex-ollama`、`scripts/setup-codex-ollama.sh` で作る）を `CODEX_HOME` に渡し、送信先と外への送信を止める設定は `-c` で必ず付ける。事情は docs/ollama-runner.md
+- ollama ランナーは、codex の考える役を手元の ollama のモデルに替えたもの。個人情報を外のサーバーへ送らないために使う。設定（モデル・接続先・MCP サーバー・送信を止めるか）はスケジュールごとに持ち、実行のたびに `data/codex-ollama/<タスクID>/` へ codex の設定一式を書いて `CODEX_HOME` に渡す。ふだんの `~/.codex`（ChatGPT のログイン情報がある）は使わない。接続先は手元だけ受け付け、送信先は `-c` で必ず固定する。事情は docs/ollama-runner.md
 - ollama の実行結果は、外の AI に渡さない。次の一手の提案の材料からも除く。削除したタスクの実行は ollama だったか分からないので、これも除く
 - CLI は 30 分でタイムアウトさせる。1 件が止まると後の定期実行もすべて止まるため
 - サーバー起動時に「実行中」のまま残った実行は、中断として失敗にする

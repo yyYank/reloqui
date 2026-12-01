@@ -1,32 +1,21 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createOllamaAgent, defaultCodexHome } from "./ollamaAgent";
+import { describe, expect, it } from "vitest";
+import { createOllamaAgent } from "./ollamaAgent";
+
+const sandboxArgs = ["-s", "workspace-write", "-c", "sandbox_workspace_write.network_access=true"];
+
+function recordingExec(calls: unknown[]) {
+  return async (command: string, args: string[], input: string, options: unknown) => {
+    calls.push({ command, args, input, options });
+    return { stdout: "投稿しました" };
+  };
+}
 
 describe("createOllamaAgent", () => {
-  let codexHome: string;
-
-  beforeEach(async () => {
-    codexHome = await mkdtemp(join(tmpdir(), "reloqui-codex-"));
-    await writeFile(join(codexHome, "config.toml"), "");
-  });
-
-  afterEach(async () => {
-    await rm(codexHome, { recursive: true, force: true });
-  });
-
-  // 指示文を外のサーバーへ送らないよう、専用の設定フォルダを CODEX_HOME に渡し、
-  // 送信先を手元の ollama に固定して外への送信を止める設定を必ず付けて、codex exec - に stdin で渡すことを検証する
-  it("専用の設定フォルダと送信を止める設定で codex exec - に指示文をstdinで渡し標準出力を返す", async () => {
+  // 指示文を外のサーバーへ送らないよう、設定フォルダを CODEX_HOME に渡し、
+  // 送信先を手元の ollama に固定して外への送信を止める設定を付けて、codex exec - に stdin で渡すことを検証する
+  it("送信を止める設定がオンなら、送信先の固定と止める設定を付けて codex exec - に渡す", async () => {
     const calls: unknown[] = [];
-    const agent = createOllamaAgent(
-      async (command, args, input, options) => {
-        calls.push({ command, args, input, options });
-        return { stdout: "投稿しました" };
-      },
-      { codexHome },
-    );
+    const agent = createOllamaAgent(recordingExec(calls), { codexHome: "/data/codex-ollama/t1", blockOutbound: true });
 
     const output = await agent.ask("Slackに投稿して", { cwd: "/work" });
 
@@ -56,35 +45,22 @@ describe("createOllamaAgent", () => {
           "features.remote_plugin=false",
           "-c",
           "features.apps=false",
-          "-s",
-          "workspace-write",
-          "-c",
-          "sandbox_workspace_write.network_access=true",
+          ...sandboxArgs,
           "-",
         ],
         input: "Slackに投稿して",
-        options: { cwd: "/work", env: { CODEX_HOME: codexHome } },
+        options: { cwd: "/work", env: { CODEX_HOME: "/data/codex-ollama/t1" } },
       },
     ]);
   });
 
-  // 設定フォルダの既定は ~/.reloqui/codex-ollama であることを検証する
-  it("設定フォルダの既定は ~/.reloqui/codex-ollama", () => {
-    expect(defaultCodexHome).toBe(join(homedir(), ".reloqui", "codex-ollama"));
-  });
-
-  // 設定フォルダがないまま動かすと送信先が決まらないので、codex を動かさずに失敗させることを検証する
-  it("設定フォルダに config.toml がなければ codex を動かさずにエラーにする", async () => {
+  // 送信を止める設定をオフにしても、送信先は手元の ollama に固定したままにすることを検証する
+  it("送信を止める設定がオフでも、送信先の固定は付ける", async () => {
     const calls: unknown[] = [];
-    const agent = createOllamaAgent(
-      async (...args) => {
-        calls.push(args);
-        return { stdout: "" };
-      },
-      { codexHome: join(codexHome, "missing") },
-    );
+    const agent = createOllamaAgent(recordingExec(calls), { codexHome: "/h", blockOutbound: false });
 
-    await expect(agent.ask("Slackに投稿して", { cwd: "/work" })).rejects.toThrow("setup-codex-ollama.sh");
-    expect(calls).toEqual([]);
+    await agent.ask("確認して", { cwd: "/work" });
+
+    expect(calls).toMatchObject([{ args: ["exec", "-c", 'model_provider="ollama-local"', ...sandboxArgs, "-"] }]);
   });
 });

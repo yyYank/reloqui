@@ -6,22 +6,36 @@ import { createOllamaRunner } from "./ollamaRunner";
 
 describe("createOllamaRunner", () => {
   let dataDir: string;
+  let fetched: string[];
 
   beforeEach(async () => {
     dataDir = await mkdtemp(join(tmpdir(), "reloqui-"));
+    fetched = [];
   });
 
   afterEach(async () => {
     await rm(dataDir, { recursive: true, force: true });
   });
 
+  // ollama が動いていて、指定のモデルが入っている状態を返す
+  const ollamaWith =
+    (...models: string[]) =>
+    async (url: string) => {
+      fetched.push(url);
+      return new Response(JSON.stringify({ models: models.map((name) => ({ name })) }));
+    };
+
   // タスクの設定から、実行のたびに data/codex-ollama/<タスクID>/ に設定一式を書き、そこを CODEX_HOME にして動かすことを検証する
   it("タスクの設定を data に書き出し、そのフォルダを CODEX_HOME にして codex を動かす", async () => {
     const calls: { args: string[]; input: string; env?: Record<string, string> }[] = [];
-    const runner = createOllamaRunner(dataDir, async (_command, args, input, options) => {
-      calls.push({ args, input, env: options.env });
-      return { stdout: "投稿しました\nRELOQUI_STATUS: done" };
-    });
+    const runner = createOllamaRunner(
+      dataDir,
+      async (_command, args, input, options) => {
+        calls.push({ args, input, env: options.env });
+        return { stdout: "投稿しました\nRELOQUI_STATUS: done" };
+      },
+      ollamaWith("qwen3:14b"),
+    );
     const task = {
       id: "t1",
       title: "Slack",
@@ -34,6 +48,7 @@ describe("createOllamaRunner", () => {
 
     const home = join(dataDir, "codex-ollama", "t1");
     expect(result.outcome).toBe("done");
+    expect(fetched).toEqual(["http://localhost:11434/api/tags"]);
     expect(calls).toHaveLength(1);
     expect(calls[0].env).toEqual({ CODEX_HOME: home });
     expect(calls[0].input).toContain("Slackに投稿して");
@@ -45,12 +60,76 @@ describe("createOllamaRunner", () => {
 
   // 設定を持たないタスク（設定を足す前に登録したもの）は既定値で動かすことを検証する
   it("設定のないタスクは既定値で動かす", async () => {
-    const runner = createOllamaRunner(dataDir, async () => ({ stdout: "" }));
+    const runner = createOllamaRunner(dataDir, async () => ({ stdout: "" }), ollamaWith("gpt-oss:20b"));
 
     await runner.run("確認して", { cwd: "/work" }, { id: "t2", title: "a", prompt: "確認して", agent: "ollama" });
 
     const config = await readFile(join(dataDir, "codex-ollama", "t2", "config.toml"), "utf8");
     expect(config).toContain('model = "gpt-oss:20b"');
     expect(config).toContain("[mcp_servers.notion]");
+  });
+
+  // ollama が動いていないときは、codex を動かさず、起動の仕方を添えて失敗させることを検証する
+  it("ollama に接続できなければ codex を動かさずに失敗させる", async () => {
+    const calls: unknown[] = [];
+    const runner = createOllamaRunner(
+      dataDir,
+      async (...args) => {
+        calls.push(args);
+        return { stdout: "" };
+      },
+      async () => {
+        throw new TypeError("fetch failed");
+      },
+    );
+    const task = { id: "t3", title: "a", prompt: "確認して", agent: "ollama" as const };
+
+    await expect(runner.run("確認して", { cwd: "/work" }, task)).rejects.toThrow(
+      "ollama（http://127.0.0.1:11434）に接続できません。OLLAMA_CONTEXT_LENGTH=65536 ollama serve で起動してください",
+    );
+    expect(calls).toEqual([]);
+  });
+
+  // モデルが入っていないときは、codex を動かさず、入れ方を添えて失敗させることを検証する
+  it("モデルが入っていなければ codex を動かさずに失敗させる", async () => {
+    const calls: unknown[] = [];
+    const runner = createOllamaRunner(
+      dataDir,
+      async (...args) => {
+        calls.push(args);
+        return { stdout: "" };
+      },
+      ollamaWith("qwen3:14b"),
+    );
+    const task = { id: "t4", title: "a", prompt: "確認して", agent: "ollama" as const };
+
+    await expect(runner.run("確認して", { cwd: "/work" }, task)).rejects.toThrow(
+      "モデル gpt-oss:20b が ollama に入っていません。ollama pull gpt-oss:20b で入れてください",
+    );
+    expect(calls).toEqual([]);
+  });
+
+  // タグを省いたモデル名は、ollama と同じく :latest として探すことを検証する
+  it("タグを省いたモデル名は :latest として探す", async () => {
+    const calls: unknown[] = [];
+    const runner = createOllamaRunner(
+      dataDir,
+      async (...args) => {
+        calls.push(args);
+        return { stdout: "" };
+      },
+      ollamaWith("llama3:latest"),
+    );
+    const task = {
+      id: "t5",
+      title: "a",
+      prompt: "確認して",
+      agent: "ollama" as const,
+      ollama: { model: "llama3", baseUrl: "http://127.0.0.1:11434", mcpServers: [], blockOutbound: true },
+    };
+
+    await runner.run("確認して", { cwd: "/work" }, task);
+
+    expect(calls).toHaveLength(1);
   });
 });

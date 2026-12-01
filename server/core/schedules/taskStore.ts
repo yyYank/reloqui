@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readJsonArray, writeJson } from "../jsonFile";
 import type { Repeat } from "./schedule";
 
-export type AgentName = "claude" | "codex" | "command";
+export type AgentName = "claude" | "codex" | "ollama" | "command";
 
 export type Task = {
   id: string;

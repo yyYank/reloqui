@@ -43,7 +43,7 @@ describe("app", () => {
     suggestionStore = new JsonSuggestionStore(join(dir, "suggestions.json"));
     const agent = async () => "ok";
     const runner = createAgentRunner({ ask: agent });
-    runners = { claude: runner, codex: runner, command: runner };
+    runners = { claude: runner, codex: runner, ollama: runner, command: runner };
   });
 
   afterEach(async () => {
@@ -196,6 +196,20 @@ describe("app", () => {
     expect((await denied.json()).error).toContain("2行目");
     expect(injected.status).toBe(400);
     expect(await taskStore.list()).toHaveLength(1);
+  });
+
+  // 手元の ollama で動かす ollama ランナーを選んで登録できることを検証する
+  it("POST /api/schedules で ollama ランナーを登録できる", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+
+    const created = await app.request("/api/schedules", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "Slack", prompt: "Slackを確認して", schedule: "09:00", agent: "ollama", cwd: dir }),
+    });
+
+    expect(created.status).toBe(201);
+    expect(await taskStore.list()).toMatchObject([{ agent: "ollama" }]);
   });
 
   // 時刻やエージェントが正しくない登録は 400 で断ることを検証する

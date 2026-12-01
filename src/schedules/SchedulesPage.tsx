@@ -245,6 +245,7 @@ export function SchedulesPage() {
               <select value={form.agent} onChange={(e) => setForm({ ...form, agent: e.target.value as AgentName })}>
                 <option value="codex">codex</option>
                 <option value="claude">claude</option>
+                <option value="ollama">ollama（手元のモデル）</option>
                 <option value="command">command（AI を介さない）</option>
               </select>
             </label>

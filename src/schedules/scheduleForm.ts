@@ -1,7 +1,7 @@
 import type { LastRun } from "./lastRunLabel";
 import type { Repeat } from "./repeatLabel";
 
-export type AgentName = "claude" | "codex" | "command";
+export type AgentName = "claude" | "codex" | "ollama" | "command";
 
 export type ScheduleEntry = {
   id: string;

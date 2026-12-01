@@ -66,6 +66,36 @@ describe("runSuggestions", () => {
     expect(prompts).toEqual([]);
   });
 
+  // 手元のモデルで扱った内容を外の AI に渡さないよう、ollama の実行は失敗しても提案の材料に入れないことを検証する
+  it("ollama の実行は提案の材料に入れない", async () => {
+    await deps.projectStore.create({ name: "reloqui", path: dir });
+    const codexTask = await deps.taskStore.create({ title: "PRの確認", prompt: "確認して", agent: "codex" });
+    const ollamaTask = await deps.taskStore.create({ title: "Slackの確認", prompt: "確認して", agent: "ollama" });
+    const codexRun = await deps.runStore.start(codexTask.id);
+    await deps.runStore.fail(codexRun.id, "gh が止まった");
+    const ollamaRun = await deps.runStore.start(ollamaTask.id);
+    await deps.runStore.fail(ollamaRun.id, "山田さんの電話番号は090-0000-0000");
+
+    await runSuggestions(deps, new Date(2026, 10, 27, 9, 30));
+
+    expect(prompts[0]).toContain("gh が止まった");
+    expect(prompts[0]).not.toContain("Slackの確認");
+    expect(prompts[0]).not.toContain("090-0000-0000");
+  });
+
+  // 削除したタスクの実行は、ollama だったかどうか分からないので提案の材料に入れないことを検証する
+  it("削除したタスクの実行は提案の材料に入れない", async () => {
+    await deps.projectStore.create({ name: "reloqui", path: dir });
+    const task = await deps.taskStore.create({ title: "Slackの確認", prompt: "確認して", agent: "ollama" });
+    const run = await deps.runStore.start(task.id);
+    await deps.runStore.fail(run.id, "山田さんの電話番号は090-0000-0000");
+    await deps.taskStore.delete(task.id);
+
+    await runSuggestions(deps, new Date(2026, 10, 27, 9, 30));
+
+    expect(prompts[0]).not.toContain("090-0000-0000");
+  });
+
   // エージェントが失敗したら、失敗として記録してログに出すことを検証する
   it("失敗を記録する", async () => {
     await deps.projectStore.create({ name: "reloqui", path: dir });

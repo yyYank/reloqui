@@ -9,7 +9,7 @@ import type { JsonSettingsStore } from "../settings/settingsStore";
 import { collectProjectState, type RecentRun, suggestionPrompt } from "./suggestionContext";
 import { type JsonSuggestionStore, SUGGEST_TASK_ID } from "./suggestionStore";
 import { parseSuggestions } from "./suggestions";
-import type { JsonTaskStore } from "../schedules/taskStore";
+import type { JsonTaskStore, Task } from "../schedules/taskStore";
 
 export { SUGGEST_TASK_ID };
 
@@ -33,14 +33,24 @@ function needsAttention(run: Run): boolean {
   return run.status === "failed" || (run.status === "succeeded" && outcomeOf(run) === "needs-review");
 }
 
+// 提案は外の AI（codex）が作るので、手元のモデル（ollama）で扱った内容は渡さない。
+// 削除したタスクの実行は ollama だったかどうか分からないので、これも渡さない
+function canShareOutside(task: Task | undefined): task is Task {
+  return task !== undefined && task.agent !== "ollama";
+}
+
 async function recentRuns({ taskStore, runStore }: RunSuggestionsDeps): Promise<RecentRun[]> {
   const tasks = await taskStore.list();
   return (await runStore.list())
     .filter(needsAttention)
+    .flatMap((run) => {
+      const task = tasks.find((t) => t.id === run.taskId);
+      return canShareOutside(task) ? [{ run, task }] : [];
+    })
     .slice(-maxRecentRuns)
     .reverse()
-    .map((run) => ({
-      title: tasks.find((task) => task.id === run.taskId)?.title ?? "削除されたタスク",
+    .map(({ run, task }) => ({
+      title: task.title,
       state: run.status === "failed" ? "失敗" : "要確認",
       body: runBody(run),
     }));

@@ -7,8 +7,9 @@ import type { Task } from "../schedules/taskStore";
 // タスクをどう実行するか。AI に頼むか、コマンドを直接動かすかは実装ごとに決める
 export type RunResult = { output: string; outcome: Outcome };
 
+// task は、タスクごとの設定（ollama のモデルなど）を読むランナーのために渡す
 export interface Runner {
-  run(prompt: string, options: ExecOptions): Promise<RunResult>;
+  run(prompt: string, options: ExecOptions, task?: Task): Promise<RunResult>;
 }
 
 // AI には結果の申告ルールを添えて頼む
@@ -34,7 +35,7 @@ export async function runTask(
 ): Promise<Run> {
   const run = await runStore.start(task.id, now);
   try {
-    const { output, outcome } = await runner.run(task.prompt, { cwd: task.cwd });
+    const { output, outcome } = await runner.run(task.prompt, { cwd: task.cwd }, task);
     await runStore.succeed(run.id, output, new Date(), outcome);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

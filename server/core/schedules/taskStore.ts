@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readJsonArray, writeJson } from "../jsonFile";
+import type { OllamaSettings } from "./ollamaSettings";
 import type { Repeat } from "./schedule";
 
 export type AgentName = "claude" | "codex" | "ollama" | "command";
@@ -15,6 +16,8 @@ export type Task = {
   agent?: AgentName;
   // エージェントを動かす作業フォルダ。未指定ならホーム
   cwd?: string;
+  // agent が ollama のときだけ持つ。未指定なら既定値
+  ollama?: OllamaSettings;
 };
 
 export type NewTask = Omit<Task, "id">;

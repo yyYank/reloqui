@@ -212,6 +212,51 @@ describe("app", () => {
     expect(await taskStore.list()).toMatchObject([{ agent: "ollama" }]);
   });
 
+  // ollama の設定を省くと既定値で保存し、一覧に設定を出すことを検証する
+  it("POST /api/schedules で ollama の設定を省くと既定値で保存し一覧に出す", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const post = (body: Record<string, unknown>) =>
+      app.request("/api/schedules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: "Slack", prompt: "確認して", schedule: "09:00", cwd: dir, ...body }),
+      });
+
+    expect((await post({ agent: "ollama" })).status).toBe(201);
+    expect((await post({ agent: "codex", ollama: { model: "x" } })).status).toBe(201);
+
+    const res = await app.request("/api/schedules");
+    const [ollama, codex] = await res.json();
+    expect(ollama.ollama).toEqual({
+      model: "gpt-oss:20b",
+      baseUrl: "http://127.0.0.1:11434",
+      mcpServers: [{ name: "notion", url: "https://mcp.notion.com/mcp" }],
+      blockOutbound: true,
+    });
+    expect(codex).not.toHaveProperty("ollama");
+  });
+
+  // 個人情報が外へ出ないよう、手元以外を指す ollama の接続先は 400 で断ることを検証する
+  it("POST /api/schedules は手元以外の ollama の接続先を 400 にする", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+
+    const res = await app.request("/api/schedules", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: "Slack",
+        prompt: "確認して",
+        schedule: "09:00",
+        agent: "ollama",
+        cwd: dir,
+        ollama: { model: "gpt-oss:20b", baseUrl: "https://ollama.com", mcpServers: [], blockOutbound: true },
+      }),
+    });
+
+    expect(res.status).toBe(400);
+    expect(await taskStore.list()).toEqual([]);
+  });
+
   // 時刻やエージェントが正しくない登録は 400 で断ることを検証する
   it("POST /api/schedules は不正な入力を 400 にする", async () => {
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });

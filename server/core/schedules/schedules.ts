@@ -1,6 +1,7 @@
 import { stat } from "node:fs/promises";
 import { type Outcome, outcomeOf, stripStatusLine } from "../runs/outcome";
 import type { JsonRunStore, Run } from "../runs/runStore";
+import { defaultOllamaSettings, parseOllamaSettings } from "./ollamaSettings";
 import type { Repeat } from "./schedule";
 import type { AgentName, JsonTaskStore, NewTask, Task } from "./taskStore";
 
@@ -23,6 +24,7 @@ export async function listSchedules(taskStore: JsonTaskStore, runStore: JsonRunS
       ...task,
       agent: task.agent ?? "claude",
       repeat: task.repeat ?? { type: "daily" },
+      ...(task.agent === "ollama" && { ollama: task.ollama ?? defaultOllamaSettings }),
       ...(latest && { lastRun: toLastRun(latest) }),
     });
   }
@@ -85,7 +87,7 @@ export function parseNewSchedule(body: unknown): NewTask | undefined {
   if (!parsedRepeat) {
     return undefined;
   }
-  return {
+  const task: NewTask = {
     title,
     prompt,
     schedule,
@@ -93,6 +95,11 @@ export function parseNewSchedule(body: unknown): NewTask | undefined {
     cwd,
     repeat: parsedRepeat,
   };
+  if (agent !== "ollama") {
+    return task;
+  }
+  const ollama = parseOllamaSettings((body as Record<string, unknown>).ollama);
+  return ollama && { ...task, ollama };
 }
 
 export async function isDirectory(path: string | undefined): Promise<boolean> {

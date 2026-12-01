@@ -18,8 +18,12 @@ export async function readJsonArray<T>(filePath: string): Promise<T[]> {
 
 // 書いている途中のファイルを別の処理が読むと壊れた JSON になるので、一時ファイルに書き切ってから置き換える。
 // 同じフォルダ内の rename は置き換えが一度に起きるので、読む側は前か後の中身のどちらかを読む
-export async function writeJson(filePath: string, value: unknown): Promise<void> {
+export async function writeText(filePath: string, text: string): Promise<void> {
   const tempPath = `${filePath}.${randomUUID()}.tmp`;
-  await writeFile(tempPath, JSON.stringify(value, null, 2));
+  await writeFile(tempPath, text);
   await rename(tempPath, filePath);
+}
+
+export async function writeJson(filePath: string, value: unknown): Promise<void> {
+  await writeText(filePath, JSON.stringify(value, null, 2));
 }

@@ -27,6 +27,14 @@ describe("execWithStdin", () => {
     expect(message.length).toBeLessThan(200 * 1024);
   });
 
+  // env に渡した環境変数が、子プロセスから見えることを検証する
+  it("env を渡すと子プロセスの環境変数に足す", async () => {
+    const script = 'process.stdout.write((process.env.RELOQUI_TEST ?? "") + ":" + (process.env.PATH ? "path" : ""));';
+    await expect(
+      execWithStdin("node", ["-e", script], "", { cwd: tmpdir(), env: { RELOQUI_TEST: "hello" } }),
+    ).resolves.toEqual({ stdout: "hello:path" });
+  });
+
   // stdin に渡した入力がコマンドに届くことを検証する
   it("入力を stdin で渡す", async () => {
     await expect(execWithStdin("cat", [], "hello", { cwd: tmpdir() })).resolves.toEqual({ stdout: "hello" });

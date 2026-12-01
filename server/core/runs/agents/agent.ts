@@ -6,6 +6,15 @@ export interface Agent {
 }
 
 // 指示文は stdin で渡す。argv に入れると - 始まりの指示文がオプションとして解釈される
-export function createCliAgent(command: string, args: string[], exec: Exec = execWithStdin): Agent {
-  return { ask: async (prompt, options) => (await exec(command, args, prompt, options)).stdout };
+// env を渡すと、CLI を動かすときの環境変数に足す
+export function createCliAgent(
+  command: string,
+  args: string[],
+  exec: Exec = execWithStdin,
+  env?: Record<string, string>,
+): Agent {
+  return {
+    ask: async (prompt, options) =>
+      (await exec(command, args, prompt, env ? { ...options, env: { ...options.env, ...env } } : options)).stdout,
+  };
 }

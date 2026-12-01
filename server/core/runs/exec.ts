@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 
-export type ExecOptions = { cwd?: string; timeoutMs?: number };
+export type ExecOptions = { cwd?: string; timeoutMs?: number; env?: Record<string, string> };
 
 export type Exec = (
   command: string,
@@ -28,7 +28,9 @@ export function execWithStdin(
 ): Promise<{ stdout: string }> {
   return new Promise((resolve, reject) => {
     const timeout = options.timeoutMs ?? defaultTimeoutMs;
-    const child = spawn(command, args, { cwd: options.cwd || homedir() });
+    // PATH などを失わないよう、今の環境変数に足す
+    const env = options.env && { ...process.env, ...options.env };
+    const child = spawn(command, args, { cwd: options.cwd || homedir(), env });
     const stdoutChunks: Buffer[] = [];
     let stderrTail = Buffer.alloc(0);
     let timedOut = false;

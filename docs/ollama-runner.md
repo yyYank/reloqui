@@ -58,12 +58,15 @@ codex を動かしている間の通信先を `lsof` と codex の詳しいロ�
 
 ## reloqui 側の約束
 
+- ollama ランナーは、`CODEX_HOME` に `~/.reloqui/codex-ollama` を渡して codex を動かす
+- 送信先（`model_provider="ollama-local"`）と、外への送信を止める設定は、設定ファイルに頼らず `-c` で必ず付ける
+- 設定フォルダに `config.toml` がなければ、codex を動かさずに失敗させる
 - ollama ランナーの実行結果は、外の AI に渡さない。次の一手の提案（codex が作る）の材料からも除く
 - 削除したタスクの実行は、ollama だったかどうか分からないので、これも提案の材料から除く
 
 ## 残っている注意
 
-- ランナーは今、`~/.codex` の `ollama-launch` の設定で動いている。この設定フォルダ（`~/.reloqui/codex-ollama`）で動かす変更はまだ入っていない
+- 以前の手順で `ollama launch codex --config` を実行していると、`~/.codex` に `model.json` と `ollama-launch.config.toml` が残る。ランナーはもう使わないので、消してよい（`ollama launch codex --restore`）
 - Slack の文中に「このコマンドを実行して」と書かれていると、モデルが従い、外へ送るコマンドを打つおそれがある。Slack の CLI を動かすため、通信は許可している
 - 遅い。`echo hi` だけで 1〜5 分かかった
 - `~/.codex/AGENTS.md` にある「モードを決めるまでコマンドを実行しない」の決まりは、専用の設定フォルダでは読まれない

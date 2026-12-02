@@ -6,12 +6,17 @@ import { lastRunLabel } from "./lastRunLabel";
 import { type Repeat, repeatLabel, weekdayNames } from "./repeatLabel";
 import {
   type AgentName,
+  addMcpServer,
   duplicateForm,
   emptyForm,
   isCommand,
+  type McpServer,
+  type OllamaSettings,
   promptLabel,
+  removeMcpServer,
   type ScheduleEntry,
   toForm,
+  updateMcpServer,
 } from "./scheduleForm";
 
 function defaultRepeat(type: Repeat["type"]): Repeat {
@@ -43,6 +48,9 @@ export function SchedulesPage() {
   };
   const [notice, setNotice] = useState<string>();
   const now = new Date();
+
+  const setOllama = (patch: Partial<OllamaSettings>) => setForm({ ...form, ollama: { ...form.ollama, ...patch } });
+  const setMcpServers = (mcpServers: McpServer[]) => setOllama({ mcpServers });
 
   const load = () =>
     fetch("/api/schedules")
@@ -250,6 +258,78 @@ export function SchedulesPage() {
               </select>
             </label>
           </div>
+          {form.agent === "ollama" && (
+            <fieldset className="ollama-settings">
+              <legend>ollama の設定</legend>
+              <div className="form-row">
+                <label>
+                  モデル
+                  <input
+                    value={form.ollama.model}
+                    onChange={(e) => setOllama({ model: e.target.value })}
+                    placeholder="gpt-oss:20b"
+                  />
+                </label>
+                <label>
+                  接続先（手元のみ）
+                  <input
+                    value={form.ollama.baseUrl}
+                    onChange={(e) => setOllama({ baseUrl: e.target.value })}
+                    placeholder="http://127.0.0.1:11434"
+                  />
+                </label>
+              </div>
+              <div className="mcp-servers">
+                <span className="field-label">MCP サーバー</span>
+                {form.ollama.mcpServers.length === 0 && <p className="muted">なし</p>}
+                {form.ollama.mcpServers.map((server, index) => (
+                  // 名前が空や重複の行もあるので、並び順をキーにする
+                  <div className="mcp-server-row" key={index}>
+                    <input
+                      aria-label="MCP サーバーの名前"
+                      value={server.name}
+                      onChange={(e) =>
+                        setMcpServers(updateMcpServer(form.ollama.mcpServers, index, { name: e.target.value }))
+                      }
+                      placeholder="notion"
+                    />
+                    <input
+                      aria-label="MCP サーバーの URL"
+                      value={server.url}
+                      onChange={(e) =>
+                        setMcpServers(updateMcpServer(form.ollama.mcpServers, index, { url: e.target.value }))
+                      }
+                      placeholder="https://mcp.notion.com/mcp"
+                    />
+                    <button
+                      type="button"
+                      className="secondary icon-only"
+                      aria-label="MCP サーバーを消す"
+                      onClick={() => setMcpServers(removeMcpServer(form.ollama.mcpServers, index))}
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => setMcpServers(addMcpServer(form.ollama.mcpServers))}
+                >
+                  <Plus size={18} />
+                  MCP サーバーを足す
+                </button>
+              </div>
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={form.ollama.blockOutbound}
+                  onChange={(e) => setOllama({ blockOutbound: e.target.checked })}
+                />
+                ollama 以外への送信を止める（利用状況の送信や web 検索など）
+              </label>
+            </fieldset>
+          )}
           <label>
             作業フォルダ
             <select value={selectedFolder} onChange={(e) => chooseFolder(e.target.value)}>

@@ -3,6 +3,24 @@ import type { Repeat } from "./repeatLabel";
 
 export type AgentName = "claude" | "codex" | "ollama" | "command";
 
+export type McpServer = { name: string; url: string };
+
+// ollama ランナーの設定。中身は server/core/schedules/ollamaSettings.ts と同じ
+export type OllamaSettings = {
+  model: string;
+  baseUrl: string;
+  mcpServers: McpServer[];
+  blockOutbound: boolean;
+};
+
+// server/core/schedules/ollamaSettings.ts の既定値と揃える
+export const defaultOllamaSettings: OllamaSettings = {
+  model: "gpt-oss:20b",
+  baseUrl: "http://127.0.0.1:11434",
+  mcpServers: [{ name: "notion", url: "https://mcp.notion.com/mcp" }],
+  blockOutbound: true,
+};
+
 export type ScheduleEntry = {
   id: string;
   title: string;
@@ -11,6 +29,7 @@ export type ScheduleEntry = {
   agent: AgentName;
   cwd?: string;
   repeat: Repeat;
+  ollama?: OllamaSettings;
   lastRun?: LastRun;
 };
 
@@ -21,6 +40,8 @@ export type ScheduleForm = {
   agent: AgentName;
   cwd: string;
   repeat: Repeat;
+  // ランナーを切り替えても入力した値を失わないよう、ollama 以外でも持っておく
+  ollama: OllamaSettings;
 };
 
 export const emptyForm: ScheduleForm = {
@@ -30,6 +51,7 @@ export const emptyForm: ScheduleForm = {
   agent: "codex",
   cwd: "",
   repeat: { type: "daily" },
+  ollama: defaultOllamaSettings,
 };
 
 export function toForm(entry: ScheduleEntry): ScheduleForm {
@@ -40,7 +62,20 @@ export function toForm(entry: ScheduleEntry): ScheduleForm {
     agent: entry.agent,
     cwd: entry.cwd ?? "",
     repeat: entry.repeat,
+    ollama: entry.ollama ?? defaultOllamaSettings,
   };
+}
+
+export function addMcpServer(servers: McpServer[]): McpServer[] {
+  return [...servers, { name: "", url: "" }];
+}
+
+export function updateMcpServer(servers: McpServer[], index: number, patch: Partial<McpServer>): McpServer[] {
+  return servers.map((server, i) => (i === index ? { ...server, ...patch } : server));
+}
+
+export function removeMcpServer(servers: McpServer[], index: number): McpServer[] {
+  return servers.filter((_, i) => i !== index);
 }
 
 export function duplicateForm(form: ScheduleForm): ScheduleForm {

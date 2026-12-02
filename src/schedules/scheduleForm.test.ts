@@ -1,8 +1,36 @@
 import { describe, expect, it } from "vitest";
-import { duplicateForm, promptLabel, toForm } from "./scheduleForm";
+import {
+  addMcpServer,
+  defaultOllamaSettings,
+  duplicateForm,
+  emptyForm,
+  promptLabel,
+  removeMcpServer,
+  toForm,
+  updateMcpServer,
+} from "./scheduleForm";
+
+describe("defaultOllamaSettings", () => {
+  // サーバーの既定値（動作と通信先を確かめた設定）と同じ値で入力欄を埋めることを検証する
+  it("サーバーと同じ既定値を持つ", () => {
+    expect(defaultOllamaSettings).toEqual({
+      model: "gpt-oss:20b",
+      baseUrl: "http://127.0.0.1:11434",
+      mcpServers: [{ name: "notion", url: "https://mcp.notion.com/mcp" }],
+      blockOutbound: true,
+    });
+  });
+});
+
+describe("emptyForm", () => {
+  // 新規登録のフォームは ollama の設定を既定値で持つことを検証する
+  it("ollamaの設定は既定値にする", () => {
+    expect(emptyForm.ollama).toEqual(defaultOllamaSettings);
+  });
+});
 
 describe("toForm", () => {
-  // 一覧の項目を編集フォームの値にし、作業フォルダ未指定は空欄にすることを検証する
+  // 一覧の項目を編集フォームの値にし、作業フォルダ未指定は空欄、ollama の設定は既定値にすることを検証する
   it("定期実行をフォームの値に変換する", () => {
     expect(
       toForm({
@@ -21,7 +49,31 @@ describe("toForm", () => {
       agent: "codex",
       cwd: "",
       repeat: { type: "weekly", weekday: 1 },
+      ollama: defaultOllamaSettings,
     });
+  });
+
+  // 保存済みの ollama の設定を編集フォームに読み込み、既定値で上書きしないことを検証する
+  it("保存済みのollamaの設定を引き継ぐ", () => {
+    const ollama = {
+      model: "qwen3:8b",
+      baseUrl: "http://localhost:11500",
+      mcpServers: [],
+      blockOutbound: false,
+    };
+
+    expect(
+      toForm({
+        id: "task-2",
+        title: "日報",
+        prompt: "まとめて",
+        schedule: "18:00",
+        agent: "ollama",
+        cwd: "/work",
+        repeat: { type: "daily" },
+        ollama,
+      }).ollama,
+    ).toEqual(ollama);
   });
 });
 
@@ -35,9 +87,35 @@ describe("duplicateForm", () => {
       agent: "codex" as const,
       cwd: "/work",
       repeat: { type: "daily" as const },
+      ollama: defaultOllamaSettings,
     };
 
     expect(duplicateForm(form)).toEqual({ ...form, title: "Notion看板の同期（コピー）" });
+  });
+});
+
+describe("MCP サーバーの編集", () => {
+  const servers = [
+    { name: "notion", url: "https://mcp.notion.com/mcp" },
+    { name: "github", url: "https://api.githubcopilot.com/mcp/" },
+  ];
+
+  // 追加すると空欄の行が末尾に1つ増えることを検証する
+  it("空欄の行を末尾に足す", () => {
+    expect(addMcpServer(servers)).toEqual([...servers, { name: "", url: "" }]);
+  });
+
+  // 指定した行の項目だけを書き換え、ほかの行は変えないことを検証する
+  it("指定した行だけを書き換える", () => {
+    expect(updateMcpServer(servers, 1, { name: "gh" })).toEqual([
+      servers[0],
+      { name: "gh", url: "https://api.githubcopilot.com/mcp/" },
+    ]);
+  });
+
+  // 指定した行だけを消すことを検証する
+  it("指定した行だけを消す", () => {
+    expect(removeMcpServer(servers, 0)).toEqual([servers[1]]);
   });
 });
 

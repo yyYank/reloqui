@@ -482,6 +482,51 @@ p {
   flex: 1;
 }
 
+.ollama-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.ollama-settings legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+
+.mcp-servers {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.mcp-servers .field-label {
+  font-weight: 600;
+}
+
+.mcp-server-row {
+  display: flex;
+  align-self: stretch;
+  gap: 8px;
+}
+
+.mcp-server-row input:first-child {
+  flex: 1;
+}
+
+.mcp-server-row input:nth-child(2) {
+  flex: 2;
+}
+
+.schedule-form label.checkbox {
+  flex-direction: row;
+  align-items: center;
+  font-weight: 400;
+}
+
 .form-error {
   color: var(--review-text);
 }

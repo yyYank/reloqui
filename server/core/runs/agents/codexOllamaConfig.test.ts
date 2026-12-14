@@ -3,7 +3,7 @@ import { defaultOllamaSettings } from "../../schedules/ollamaSettings";
 import { renderCodexConfig, renderModelCatalog } from "./codexOllamaConfig";
 
 describe("renderCodexConfig", () => {
-  // 既定の設定から、手元の ollama に送り、ollama 以外への送信を止め、Notion の MCP を使う config.toml を作ることを検証する
+  // 既定の設定から、手元の ollama に送り、ollama 以外への送信を止め、Notion の MCP を起票のツールだけで使う config.toml を作ることを検証する
   it("既定の設定から config.toml を作る", () => {
     expect(renderCodexConfig(defaultOllamaSettings, "/data/codex-ollama/t1/model.json")).toBe(
       `# reloqui が実行のたびに作る。手で直しても次の実行で上書きされる。事情は docs/ollama-runner.md
@@ -35,8 +35,19 @@ apps = false
 
 [mcp_servers.notion]
 url = "https://mcp.notion.com/mcp"
+enabled_tools = ["notion-create-pages"]
 `,
     );
+  });
+
+  // 使ってよいツールの一覧がない MCP サーバーには、enabled_tools を書かないことを検証する
+  it("ツールの一覧がない MCP サーバーには enabled_tools を書かない", () => {
+    const config = renderCodexConfig(
+      { ...defaultOllamaSettings, mcpServers: [{ name: "other", url: "https://a.example/mcp" }] },
+      "/m.json",
+    );
+    expect(config).toContain('[mcp_servers.other]\nurl = "https://a.example/mcp"\n');
+    expect(config).not.toContain("enabled_tools");
   });
 
   // 送信を止める設定をオフにしたときは、止める設定を書かないことを検証する

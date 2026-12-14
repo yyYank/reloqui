@@ -57,4 +57,20 @@ describe("JsonTaskStore", () => {
       { id: "t-1", title: "git pull", prompt: "git pull", agent: "command" },
     ]);
   });
+
+  // 使ってよいツールの一覧を持たない保存済みの Notion は、起票のツールに絞って読むことを検証する
+  it("保存済みの ollama のタスクの Notion は起票のツールに絞って読む", async () => {
+    const path = join(dir, "tasks.json");
+    const ollama = {
+      model: "gpt-oss:20b",
+      baseUrl: "http://127.0.0.1:11434",
+      mcpServers: [{ name: "notion", url: "https://mcp.notion.com/mcp" }],
+      blockOutbound: true,
+    };
+    await writeFile(path, JSON.stringify([{ id: "t-1", title: "a", prompt: "b", agent: "ollama", ollama }]));
+
+    expect((await new JsonTaskStore(path).list())[0].ollama?.mcpServers).toEqual([
+      { name: "notion", url: "https://mcp.notion.com/mcp", enabledTools: ["notion-create-pages"] },
+    ]);
+  });
 });

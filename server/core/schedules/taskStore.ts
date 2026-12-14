@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readJsonArray, writeJson } from "../jsonFile";
-import type { OllamaSettings } from "./ollamaSettings";
+import { type OllamaSettings, withDefaultTools } from "./ollamaSettings";
 import type { Repeat } from "./schedule";
 
 export type AgentName = "claude" | "codex" | "ollama" | "command";
@@ -29,6 +29,11 @@ function withCurrentAgent(task: Task): Task {
   return legacyShells.includes(task.agent ?? "") ? { ...task, agent: "command" } : task;
 }
 
+// ツールの一覧を足す前に登録した ollama のタスクも、Notion を起票のツールだけで使う
+function withCurrentTools(task: Task): Task {
+  return task.ollama ? { ...task, ollama: withDefaultTools(task.ollama) } : task;
+}
+
 export class JsonTaskStore {
   constructor(private readonly filePath: string) {}
 
@@ -40,7 +45,7 @@ export class JsonTaskStore {
   }
 
   async list(): Promise<Task[]> {
-    return (await readJsonArray<Task>(this.filePath)).map(withCurrentAgent);
+    return (await readJsonArray<Task>(this.filePath)).map(withCurrentAgent).map(withCurrentTools);
   }
 
   async update(id: string, input: NewTask): Promise<Task | undefined> {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultOllamaSettings, parseOllamaSettings } from "./ollamaSettings";
+import { defaultOllamaSettings, parseOllamaSettings, withDefaultTools } from "./ollamaSettings";
 
 describe("parseOllamaSettings", () => {
   // 指定がなければ、動作を確かめた今の設定を既定値にすることを検証する
@@ -7,7 +7,7 @@ describe("parseOllamaSettings", () => {
     expect(parseOllamaSettings(undefined)).toEqual({
       model: "gpt-oss:20b",
       baseUrl: "http://127.0.0.1:11434",
-      mcpServers: [{ name: "notion", url: "https://mcp.notion.com/mcp" }],
+      mcpServers: [{ name: "notion", url: "https://mcp.notion.com/mcp", enabledTools: ["notion-create-pages"] }],
       blockOutbound: true,
     });
     expect(defaultOllamaSettings).toEqual(parseOllamaSettings(undefined));
@@ -58,5 +58,37 @@ describe("parseOllamaSettings", () => {
     });
     expect(parseOllamaSettings({ ...base, readFirst: "  " })).toEqual(base);
     expect(parseOllamaSettings({ ...base, readFirst: ["ls"] })).toBeUndefined();
+  });
+
+  // MCP サーバーごとの使ってよいツールの一覧は任意で、設定ファイルを壊す文字を含む名前は受け付けないことを検証する
+  it("MCP サーバーごとに使ってよいツールの一覧を持てる", () => {
+    const base = { ...defaultOllamaSettings };
+    const server = { name: "notion", url: "https://mcp.notion.com/mcp" };
+    expect(
+      parseOllamaSettings({ ...base, mcpServers: [{ ...server, enabledTools: ["notion-create-pages"] }] }),
+    ).toEqual({
+      ...base,
+      mcpServers: [{ ...server, enabledTools: ["notion-create-pages"] }],
+    });
+    expect(parseOllamaSettings({ ...base, mcpServers: [server] })).toEqual({ ...base, mcpServers: [server] });
+    expect(parseOllamaSettings({ ...base, mcpServers: [{ ...server, enabledTools: ['a"]'] }] })).toBeUndefined();
+    expect(parseOllamaSettings({ ...base, mcpServers: [{ ...server, enabledTools: "notion-fetch" }] })).toBeUndefined();
+  });
+
+  // 一覧を持たない保存済みの Notion だけ、起票のツールに絞り、ほかの MCP サーバーはそのままにすることを検証する
+  it("一覧のない Notion には起票のツールを補う", () => {
+    const settings = {
+      ...defaultOllamaSettings,
+      mcpServers: [
+        { name: "notion", url: "https://mcp.notion.com/mcp" },
+        { name: "other", url: "https://a.example/mcp" },
+        { name: "notion", url: "https://mcp.notion.com/mcp", enabledTools: ["notion-search"] },
+      ],
+    };
+    expect(withDefaultTools(settings).mcpServers).toEqual([
+      { name: "notion", url: "https://mcp.notion.com/mcp", enabledTools: ["notion-create-pages"] },
+      { name: "other", url: "https://a.example/mcp" },
+      { name: "notion", url: "https://mcp.notion.com/mcp", enabledTools: ["notion-search"] },
+    ]);
   });
 });

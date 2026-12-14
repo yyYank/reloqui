@@ -259,7 +259,7 @@ describe("app", () => {
     expect(ollama.ollama).toEqual({
       model: "gpt-oss:20b",
       baseUrl: "http://127.0.0.1:11434",
-      mcpServers: [{ name: "notion", url: "https://mcp.notion.com/mcp" }],
+      mcpServers: [{ name: "notion", url: "https://mcp.notion.com/mcp", enabledTools: ["notion-create-pages"] }],
       blockOutbound: true,
     });
     expect(codex).not.toHaveProperty("ollama");

@@ -36,7 +36,11 @@ name = "Ollama"
 base_url = ${quote(`${settings.baseUrl.replace(/\/+$/, "")}/v1/`)}
 wire_api = "responses"
 `;
-  const mcpServers = settings.mcpServers.map(({ name, url }) => `\n[mcp_servers.${name}]\nurl = ${quote(url)}\n`);
+  // enabled_tools は codex に使わせてよいツールの一覧。持たないサーバーは絞らない
+  const mcpServers = settings.mcpServers.map(({ name, url, enabledTools }) => {
+    const tools = enabledTools ? `enabled_tools = [${enabledTools.map(quote).join(", ")}]\n` : "";
+    return `\n[mcp_servers.${name}]\nurl = ${quote(url)}\n${tools}`;
+  });
   return [
     "# reloqui が実行のたびに作る。手で直しても次の実行で上書きされる。事情は docs/ollama-runner.md\n",
     `${topLevel.join("\n")}\n`,

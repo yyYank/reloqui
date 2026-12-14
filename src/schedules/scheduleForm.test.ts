@@ -53,13 +53,14 @@ describe("toForm", () => {
     });
   });
 
-  // 保存済みの ollama の設定を編集フォームに読み込み、既定値で上書きしないことを検証する
+  // 保存済みの ollama の設定（先に動かすコマンドを含む）を編集フォームに読み込み、既定値で上書きしないことを検証する
   it("保存済みのollamaの設定を引き継ぐ", () => {
     const ollama = {
       model: "qwen3:8b",
       baseUrl: "http://localhost:11500",
       mcpServers: [],
       blockOutbound: false,
+      readFirst: "slack api conversations.history channel=C1",
     };
 
     expect(

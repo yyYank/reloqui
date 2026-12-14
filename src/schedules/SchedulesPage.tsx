@@ -381,6 +381,15 @@ export function SchedulesPage() {
                   MCP サーバーを足す
                 </button>
               </div>
+              <label>
+                先に動かすコマンド（任意。Settings の許可リストにあるものだけ。出力を指示文に添える）
+                <textarea
+                  value={form.ollama.readFirst ?? ""}
+                  onChange={(e) => setOllama({ readFirst: e.target.value })}
+                  placeholder="slack api conversations.history channel=C0123456789 limit=50"
+                  rows={2}
+                />
+              </label>
               <label className="checkbox">
                 <input
                   type="checkbox"

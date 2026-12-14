@@ -11,6 +11,8 @@ export type OllamaSettings = {
   baseUrl: string;
   mcpServers: McpServer[];
   blockOutbound: boolean;
+  // codex を動かす前に reloqui が動かすコマンド。出力を指示文に添える
+  readFirst?: string;
 };
 
 // server/core/schedules/ollamaSettings.ts の既定値と揃える

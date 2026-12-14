@@ -1,4 +1,4 @@
-import { Calendar, Copy, Play, Plus, Save, Trash2, X } from "lucide-react";
+import { Brain, Calendar, Copy, Play, Plus, Save, Trash2, X } from "lucide-react";
 import { type SubmitEvent, useEffect, useState } from "react";
 import { renderMarkdown } from "../markdown/renderMarkdown";
 import { folderChoice, type ProjectOption } from "./folderChoice";
@@ -73,6 +73,49 @@ export function SchedulesPage() {
   }, []);
 
   const editing = schedules?.find((entry) => entry.id === editingId);
+  // command のタスクは AI を介さないので、記憶を持たない。保存済みのランナーで決める（API と同じ）
+  const memoryTaskId = editing && !isCommand(editing.agent) ? editing.id : undefined;
+  // 保存済みの記憶（表示用）と、入力中の記憶
+  const [savedMemory, setSavedMemory] = useState<string>();
+  const [memoryDraft, setMemoryDraft] = useState("");
+  const [memoryMessage, setMemoryMessage] = useState<string>();
+
+  useEffect(() => {
+    setSavedMemory(undefined);
+    setMemoryDraft("");
+    setMemoryMessage(undefined);
+    if (!memoryTaskId) {
+      return;
+    }
+    fetch(`/api/schedules/${memoryTaskId}/memory`)
+      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then(({ memory }: { memory: string }) => {
+        setSavedMemory(memory);
+        setMemoryDraft(memory);
+      })
+      .catch(() => setMemoryMessage("記憶を読み込めませんでした"));
+  }, [memoryTaskId]);
+
+  const saveMemory = async () => {
+    if (!memoryTaskId) {
+      return;
+    }
+    const res = await fetch(`/api/schedules/${memoryTaskId}/memory`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ memory: memoryDraft }),
+    });
+    if (!res.ok) {
+      setMemoryMessage("記憶を保存できませんでした");
+      return;
+    }
+    setSavedMemory(memoryDraft);
+    setMemoryMessage(
+      memoryDraft.trim() === ""
+        ? "記憶を空にしました。次の実行から添えません。"
+        : "記憶を保存しました。次の実行から添えます。",
+    );
+  };
 
   const startEdit = (entry: ScheduleEntry) => {
     setEditingId(entry.id);
@@ -379,6 +422,35 @@ export function SchedulesPage() {
             )}
           </div>
         </form>
+        {memoryTaskId && (
+          <div className="task-memory">
+            <h3>
+              <Brain size={16} /> 記憶（次の実行で指示文の前に添える）
+            </h3>
+            {/* 03 からエージェントも記憶を書くので、外から来た文章として消毒して見せる */}
+            {savedMemory?.trim() ? (
+              <div className="markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(savedMemory) }} />
+            ) : (
+              <p className="muted">記憶はありません。</p>
+            )}
+            <label>
+              記憶を編集（Markdown）
+              <textarea
+                rows={6}
+                value={memoryDraft}
+                onChange={(e) => setMemoryDraft(e.target.value)}
+                placeholder="報告は 3 行以内で書く"
+              />
+            </label>
+            {memoryMessage && <p className="form-notice">{memoryMessage}</p>}
+            <div className="actions">
+              <button type="button" className="secondary" onClick={saveMemory} disabled={memoryDraft === savedMemory}>
+                <Save size={18} />
+                記憶を保存
+              </button>
+            </div>
+          </div>
+        )}
         {editing && (
           <div className="last-run">
             <h3>前回の実行：{lastRunLabel(editing.lastRun, now)}</h3>

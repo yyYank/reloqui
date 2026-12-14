@@ -22,6 +22,8 @@ const dataDir = join(process.cwd(), "data");
 mkdirSync(dataDir, { recursive: true });
 
 const settingsStore = new JsonSettingsStore(join(dataDir, "settings.json"));
+// command ランナーと ollama の先に動かすコマンドは、同じ許可リストを実行のたびに読み直す
+const allowedCommands = async () => (await settingsStore.get()).commands.allowed;
 
 const deps = {
   taskStore: new JsonTaskStore(join(dataDir, "tasks.json")),
@@ -32,8 +34,8 @@ const deps = {
   runners: {
     claude: createAgentRunner(createClaudeAgent()),
     codex: createAgentRunner(createCodexAgent()),
-    ollama: createOllamaRunner(dataDir),
-    command: createCommandRunner(async () => (await settingsStore.get()).commands.allowed),
+    ollama: createOllamaRunner(dataDir, undefined, undefined, allowedCommands),
+    command: createCommandRunner(allowedCommands),
   },
   memoryStore: new FileTaskMemoryStore(join(dataDir, "memory")),
 };

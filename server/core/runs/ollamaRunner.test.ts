@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createOllamaRunner } from "./ollamaRunner";
 import { withStatusInstruction } from "./outcome";
+import { defaultOllamaSettings } from "../schedules/ollamaSettings";
 
 describe("createOllamaRunner", () => {
   let dataDir: string;
@@ -149,5 +150,75 @@ describe("createOllamaRunner", () => {
     await runner.run("確認して", { cwd: "/work" }, task);
 
     expect(calls).toHaveLength(1);
+  });
+
+  describe("先に動かすコマンド", () => {
+    const allowed = async () => ["slack api conversations.history"];
+    const readFirst = "slack api conversations.history channel=C1";
+    const task = {
+      id: "t6",
+      title: "Slack",
+      prompt: "要約して",
+      agent: "ollama" as const,
+      ollama: { ...defaultOllamaSettings, readFirst },
+    };
+
+    // 先に動かしたコマンドの出力を、外から来た文章の見出しの下に添えて codex に渡すことを検証する
+    it("コマンドの出力を見出しの下に添えて codex に渡す", async () => {
+      const calls: { command: string; args: string[]; input: string; cwd?: string }[] = [];
+      const runner = createOllamaRunner(
+        dataDir,
+        async (command, args, input, options) => {
+          calls.push({ command, args, input, cwd: options.cwd });
+          return { stdout: command === "slack" ? "今日の会議は15時から\n" : "RELOQUI_STATUS: done" };
+        },
+        ollamaWith("gpt-oss:20b"),
+        allowed,
+      );
+
+      await runner.run("要約して", { cwd: "/work" }, task);
+
+      expect(calls.map(({ command }) => command)).toEqual(["slack", "codex"]);
+      expect(calls[0]).toMatchObject({ args: ["api", "conversations.history", "channel=C1"], cwd: "/work" });
+      expect(calls[1].input).toMatch(/^要約して\n\n## 外から来た文章/);
+      expect(calls[1].input).toContain("今日の会議は15時から");
+    });
+
+    // 許可リストにないコマンドは、実行するときにも拒否し、何も動かさないことを検証する
+    it("許可リストにないコマンドは拒否し、何も動かさない", async () => {
+      const calls: string[] = [];
+      const runner = createOllamaRunner(
+        dataDir,
+        async (command) => {
+          calls.push(command);
+          return { stdout: "" };
+        },
+        ollamaWith("gpt-oss:20b"),
+        async () => [],
+      );
+
+      await expect(runner.run("要約して", { cwd: "/work" }, task)).rejects.toThrow();
+      expect(calls).toEqual([]);
+    });
+
+    // 先に動かすコマンドが失敗したら、codex を動かさずに失敗させることを検証する
+    it("コマンドが失敗したら codex を動かさずに失敗させる", async () => {
+      const calls: string[] = [];
+      const runner = createOllamaRunner(
+        dataDir,
+        async (command) => {
+          calls.push(command);
+          if (command === "slack") {
+            throw new Error("invalid_auth");
+          }
+          return { stdout: "" };
+        },
+        ollamaWith("gpt-oss:20b"),
+        allowed,
+      );
+
+      await expect(runner.run("要約して", { cwd: "/work" }, task)).rejects.toThrow("invalid_auth");
+      expect(calls).toEqual(["slack"]);
+    });
   });
 });

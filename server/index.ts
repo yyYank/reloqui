@@ -15,7 +15,7 @@ import { JsonSettingsStore } from "./core/settings/settingsStore";
 import { JsonSuggestionStore } from "./core/suggestions/suggestionStore";
 import { JsonTaskStore } from "./core/schedules/taskStore";
 import { createCommandRunner } from "./core/runs/commandRunner";
-import { FileTaskMemoryStore } from "./core/runs/taskMemory";
+import { FileTaskMemoryStore } from "./core/schedules/taskMemory";
 
 const port = 13100;
 const dataDir = join(process.cwd(), "data");

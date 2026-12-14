@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { withStatusInstruction } from "./outcome";
 import { JsonRunStore } from "./runStore";
 import { createAgentRunner, runTask } from "./runTask";
-import { withMemory } from "./taskMemory";
+import { withMemory } from "../schedules/taskMemory";
 
 describe("runTask", () => {
   let dir: string;

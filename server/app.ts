@@ -9,7 +9,7 @@ import type { JsonRunStore } from "./core/runs/runStore";
 import { type JsonSettingsStore, parseSettings } from "./core/settings/settingsStore";
 import type { JsonSuggestionStore } from "./core/suggestions/suggestionStore";
 import { type Runner, runTask } from "./core/runs/runTask";
-import type { TaskMemoryReader } from "./core/runs/taskMemory";
+import type { TaskMemoryReader } from "./core/schedules/taskMemory";
 import { isDirectory, listSchedules, parseNewSchedule } from "./core/schedules/schedules";
 import { compile } from "./core/runs/sh";
 import { isCommand } from "./core/runs/commandRunner";

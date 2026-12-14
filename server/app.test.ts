@@ -8,7 +8,7 @@ import { withStatusInstruction } from "./core/runs/outcome";
 import { JsonProjectStore } from "./core/projects/projectStore";
 import { JsonRunStore } from "./core/runs/runStore";
 import { createAgentRunner } from "./core/runs/runTask";
-import { withMemory } from "./core/runs/taskMemory";
+import { withMemory } from "./core/schedules/taskMemory";
 import { SUGGEST_TASK_ID } from "./core/suggestions/runSuggestions";
 import { JsonSettingsStore } from "./core/settings/settingsStore";
 import { JsonSuggestionStore } from "./core/suggestions/suggestionStore";

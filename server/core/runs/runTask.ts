@@ -3,7 +3,7 @@ import type { ExecOptions } from "./exec";
 import { type Outcome, parseOutcome, withStatusInstruction } from "./outcome";
 import type { JsonRunStore, Run } from "./runStore";
 import type { Task } from "../schedules/taskStore";
-import { type TaskMemoryReader, withMemory } from "./taskMemory";
+import { type TaskMemoryReader, withMemory } from "../schedules/taskMemory";
 import { isCommand } from "./commandRunner";
 
 // タスクをどう実行するか。AI に頼むか、コマンドを直接動かすかは実装ごとに決める

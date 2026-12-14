@@ -6,7 +6,7 @@ import { withStatusInstruction } from "../runs/outcome";
 import { runDueTasks } from "./runDueTasks";
 import { JsonRunStore } from "../runs/runStore";
 import { createAgentRunner, type Runner } from "../runs/runTask";
-import { withMemory } from "../runs/taskMemory";
+import { withMemory } from "./taskMemory";
 import { JsonTaskStore } from "./taskStore";
 
 // どのエージェント名で呼ばれても同じ実行方法で動かす

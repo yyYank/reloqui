@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createOllamaRunner } from "./ollamaRunner";
+import { withStatusInstruction } from "./outcome";
 
 describe("createOllamaRunner", () => {
   let dataDir: string;
@@ -56,6 +57,23 @@ describe("createOllamaRunner", () => {
     expect(calls[0].args).toContain("analytics.enabled=false");
     expect(await readFile(join(home, "config.toml"), "utf8")).toContain('model = "qwen3:14b"');
     expect(JSON.parse(await readFile(join(home, "model.json"), "utf8")).models[0].slug).toBe("qwen3:14b");
+  });
+
+  // 先に読んだ内容がないとき、codex に渡る指示文は、元の指示文に結果の申告ルールを添えただけであることを検証する
+  it("先に読んだ内容がなければ、指示文に申告ルールだけを添えて codex に渡す", async () => {
+    const inputs: string[] = [];
+    const runner = createOllamaRunner(
+      dataDir,
+      async (_command, _args, input) => {
+        inputs.push(input);
+        return { stdout: "RELOQUI_STATUS: done" };
+      },
+      ollamaWith("gpt-oss:20b"),
+    );
+
+    await runner.run("確認して", { cwd: "/work" }, { id: "t5", title: "a", prompt: "確認して", agent: "ollama" });
+
+    expect(inputs).toEqual([withStatusInstruction("確認して")]);
   });
 
   // 設定を持たないタスク（設定を足す前に登録したもの）は既定値で動かすことを検証する

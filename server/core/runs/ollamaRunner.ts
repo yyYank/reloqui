@@ -5,7 +5,8 @@ import { defaultOllamaSettings, type OllamaSettings } from "../schedules/ollamaS
 import { renderCodexConfig, renderModelCatalog } from "./agents/codexOllamaConfig";
 import { createOllamaAgent } from "./agents/ollamaAgent";
 import { type Exec, execWithStdin } from "./exec";
-import { createAgentRunner, type Runner } from "./runTask";
+import { parseOutcome, withStatusInstruction } from "./outcome";
+import type { Runner } from "./runTask";
 
 // タスクの設定から codex の設定一式を data/codex-ollama/<タスクID>/ に書き、そこを CODEX_HOME にして動かす。
 // 実行のたびに書き直すので、動きを決めるのはいつも reloqui に保存した設定になる
@@ -31,6 +32,11 @@ async function checkOllama({ baseUrl, model }: OllamaSettings, fetchUrl: Fetch):
   }
 }
 
+// codex に渡す指示文を組み立てる。先に読んだ内容（readFirst）は、指示文の後ろに添える場所としてここに置く
+function composePrompt(prompt: string, readFirst: string[] = []): string {
+  return withStatusInstruction([prompt, ...readFirst].join("\n\n"));
+}
+
 export function createOllamaRunner(dataDir: string, exec: Exec = execWithStdin, fetchUrl: Fetch = fetch): Runner {
   return {
     run: async (prompt, options, task) => {
@@ -42,7 +48,8 @@ export function createOllamaRunner(dataDir: string, exec: Exec = execWithStdin, 
       await writeText(modelCatalogPath, renderModelCatalog(settings.model));
       await writeText(join(codexHome, "config.toml"), renderCodexConfig(settings, modelCatalogPath));
       const agent = createOllamaAgent(exec, { codexHome, blockOutbound: settings.blockOutbound });
-      return createAgentRunner(agent).run(prompt, options);
+      const output = await agent.ask(composePrompt(prompt), options);
+      return { output, outcome: parseOutcome(output) };
     },
   };
 }

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -27,6 +27,38 @@ describe("FileTaskMemoryStore", () => {
   // 記憶のファイルがないタスクは、記憶なしとして扱うことを検証する
   it("ファイルがなければ undefined を返す", async () => {
     expect(await new FileTaskMemoryStore(join(dir, "memory")).read("task-1")).toBeUndefined();
+  });
+
+  // 書いた記憶を次に読めること、保存先のフォルダがなくても作って書くことを検証する
+  it("記憶を書いて読み直せる", async () => {
+    const store = new FileTaskMemoryStore(join(dir, "memory"));
+
+    await store.write("task-1", "報告は 3 行以内で書く");
+
+    expect(await store.read("task-1")).toBe("報告は 3 行以内で書く");
+  });
+
+  // 一時ファイルから rename で置き換えるので、書いたあとに一時ファイルが残らないことを検証する
+  it("書いたあとに一時ファイルを残さない", async () => {
+    const memoryDir = join(dir, "memory");
+    const store = new FileTaskMemoryStore(memoryDir);
+
+    await store.write("task-1", "一回目");
+    await store.write("task-1", "二回目");
+
+    expect(await readdir(memoryDir)).toEqual(["task-1.md"]);
+    expect(await store.read("task-1")).toBe("二回目");
+  });
+
+  // タスクの ID をパスに使うので、../ などで保存先の外を読み書きできないことを検証する
+  it("ID の形が正しくなければ読み書きを断る", async () => {
+    const store = new FileTaskMemoryStore(join(dir, "memory"));
+
+    await expect(store.write("../escape", "x")).rejects.toThrow("タスクの ID が正しくありません");
+    await expect(store.read("../escape")).rejects.toThrow("タスクの ID が正しくありません");
+    await expect(store.read("a/b")).rejects.toThrow("タスクの ID が正しくありません");
+    await expect(store.read("")).rejects.toThrow("タスクの ID が正しくありません");
+    expect(await readdir(dir)).toEqual([]);
   });
 });
 

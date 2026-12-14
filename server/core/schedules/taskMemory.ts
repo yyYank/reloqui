@@ -1,23 +1,46 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { writeText } from "../jsonFile";
 
 // 前回までに分かったことを次の実行へ引き継ぐ、タスクごとの記憶。人間が読んで直せる Markdown で持つ
 export interface TaskMemoryReader {
   read(taskId: string): Promise<string | undefined>;
 }
 
-export class FileTaskMemoryStore implements TaskMemoryReader {
+export interface TaskMemoryStore extends TaskMemoryReader {
+  write(taskId: string, memory: string): Promise<void>;
+}
+
+// タスクの ID をファイルのパスに使うので、../ などで保存先の外に出られない形だけを受け付ける
+const taskIdPattern = /^[A-Za-z0-9_-]+$/;
+
+export class FileTaskMemoryStore implements TaskMemoryStore {
   constructor(private readonly dir: string) {}
 
+  private pathOf(taskId: string): string {
+    if (!taskIdPattern.test(taskId)) {
+      throw new Error(`タスクの ID が正しくありません: ${taskId}`);
+    }
+    return join(this.dir, `${taskId}.md`);
+  }
+
   async read(taskId: string): Promise<string | undefined> {
+    const path = this.pathOf(taskId);
     try {
-      return await readFile(join(this.dir, `${taskId}.md`), "utf8");
+      return await readFile(path, "utf8");
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") {
         return undefined;
       }
       throw error;
     }
+  }
+
+  // 空の記憶も書く。空白だけの記憶は withMemory が記憶なしとして扱う
+  async write(taskId: string, memory: string): Promise<void> {
+    const path = this.pathOf(taskId);
+    await mkdir(this.dir, { recursive: true });
+    await writeText(path, memory);
   }
 }
 

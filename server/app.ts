@@ -9,7 +9,7 @@ import type { JsonRunStore } from "./core/runs/runStore";
 import { type JsonSettingsStore, parseSettings } from "./core/settings/settingsStore";
 import type { JsonSuggestionStore } from "./core/suggestions/suggestionStore";
 import { type Runner, runTask } from "./core/runs/runTask";
-import type { TaskMemoryReader } from "./core/schedules/taskMemory";
+import type { TaskMemoryStore } from "./core/schedules/taskMemory";
 import { isDirectory, listSchedules, parseNewSchedule } from "./core/schedules/schedules";
 import { compile } from "./core/runs/sh";
 import { isCommand } from "./core/runs/commandRunner";
@@ -23,7 +23,7 @@ export type AppDeps = {
   suggestionStore: JsonSuggestionStore;
   runners: Record<AgentName, Runner>;
   // 省略すると記憶を添えない
-  memoryStore?: TaskMemoryReader;
+  memoryStore?: TaskMemoryStore;
 };
 
 const localHosts = ["localhost", "127.0.0.1"];
@@ -119,6 +119,39 @@ export function createApp({
       console.error("run now failed", error);
     });
     return c.body(null, 202);
+  });
+
+  // 次の実行へ引き継ぐ記憶。command のタスクは AI を介さないので、記憶を持たない
+  const memoryTask = async (id: string) => {
+    const task = await taskStore.get(id);
+    if (!task || !memoryStore) {
+      return { error: "not found", status: 404 as const };
+    }
+    if (isCommand(task.agent)) {
+      return { error: "コマンドの実行には記憶を添えません", status: 400 as const };
+    }
+    return { task, memoryStore };
+  };
+
+  app.get("/schedules/:id/memory", async (c) => {
+    const found = await memoryTask(c.req.param("id"));
+    if ("error" in found) {
+      return c.json({ error: found.error }, found.status);
+    }
+    return c.json({ memory: (await found.memoryStore.read(found.task.id)) ?? "" });
+  });
+
+  app.put("/schedules/:id/memory", async (c) => {
+    const found = await memoryTask(c.req.param("id"));
+    if ("error" in found) {
+      return c.json({ error: found.error }, found.status);
+    }
+    const { memory } = ((await c.req.json().catch(() => ({}))) ?? {}) as { memory?: unknown };
+    if (typeof memory !== "string") {
+      return c.json({ error: "記憶を文字列で指定してください" }, 400);
+    }
+    await found.memoryStore.write(found.task.id, memory);
+    return c.body(null, 204);
   });
 
   app.post("/inbox/:id/archive", async (c) => {

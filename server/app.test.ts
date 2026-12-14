@@ -8,7 +8,7 @@ import { withStatusInstruction } from "./core/runs/outcome";
 import { JsonProjectStore } from "./core/projects/projectStore";
 import { JsonRunStore } from "./core/runs/runStore";
 import { createAgentRunner } from "./core/runs/runTask";
-import { withMemory } from "./core/schedules/taskMemory";
+import { FileTaskMemoryStore, withMemory } from "./core/schedules/taskMemory";
 import { SUGGEST_TASK_ID } from "./core/suggestions/runSuggestions";
 import { JsonSettingsStore } from "./core/settings/settingsStore";
 import { JsonSuggestionStore } from "./core/suggestions/suggestionStore";
@@ -685,7 +685,7 @@ describe("app", () => {
       },
     });
     const memory = "報告は 3 行以内で書く";
-    const memoryStore = { read: async () => memory };
+    const memoryStore = { read: async () => memory, write: async () => {} };
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners, memoryStore });
     const task = await taskStore.create({ title: "同期", prompt: "同期して", agent: "codex" });
     const project = await projectStore.create({ name: "reloqui", path: dir });
@@ -710,6 +710,48 @@ describe("app", () => {
         withStatusInstruction(withMemory("PR #12 をレビューして", memory)),
       ]),
     );
+  });
+
+  // 画面で保存した記憶がファイルに書かれ、読み直せることを検証する
+  it("PUT・GET /api/schedules/:id/memory で記憶を書いて読む", async () => {
+    const memoryStore = new FileTaskMemoryStore(join(dir, "memory"));
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners, memoryStore });
+    const task = await taskStore.create({ title: "同期", prompt: "同期して", agent: "codex" });
+
+    expect(await (await app.request(`/api/schedules/${task.id}/memory`)).json()).toEqual({ memory: "" });
+    const res = await app.request(`/api/schedules/${task.id}/memory`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ memory: "報告は 3 行以内で書く" }),
+    });
+
+    expect(res.status).toBe(204);
+    expect(await memoryStore.read(task.id)).toBe("報告は 3 行以内で書く");
+    expect(await (await app.request(`/api/schedules/${task.id}/memory`)).json()).toEqual({
+      memory: "報告は 3 行以内で書く",
+    });
+  });
+
+  // 存在しないタスク・記憶が文字列でない入力・command のタスクへの読み書きは、失敗として返すことを検証する
+  it("/api/schedules/:id/memory は不正な読み書きを断る", async () => {
+    const memoryStore = new FileTaskMemoryStore(join(dir, "memory"));
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners, memoryStore });
+    const task = await taskStore.create({ title: "同期", prompt: "同期して", agent: "codex" });
+    const command = await taskStore.create({ title: "取得", prompt: "git pull", agent: "command" });
+    const put = (id: string, body: unknown) =>
+      app.request(`/api/schedules/${id}/memory`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+    expect((await app.request("/api/schedules/missing/memory")).status).toBe(404);
+    expect((await put("missing", { memory: "x" })).status).toBe(404);
+    expect((await put(task.id, { memory: 1 })).status).toBe(400);
+    expect((await app.request(`/api/schedules/${command.id}/memory`)).status).toBe(400);
+    expect((await put(command.id, { memory: "x" })).status).toBe(400);
+    expect(await memoryStore.read(task.id)).toBeUndefined();
+    expect(await memoryStore.read(command.id)).toBeUndefined();
   });
 
   // 提案をアーカイブすると Inbox から外れることを検証する

@@ -126,7 +126,7 @@ describe("runDueTasks", () => {
         },
       }),
     );
-    const memoryStore = { read: async () => "報告は 3 行以内で書く" };
+    const memoryStore = { read: async () => "報告は 3 行以内で書く", write: async () => {} };
 
     await runDueTasks({ taskStore, runStore, runners, memoryStore }, new Date(2026, 10, 27, 9, 30));
 

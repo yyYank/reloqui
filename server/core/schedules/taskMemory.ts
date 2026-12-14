@@ -51,3 +51,23 @@ export function withMemory(prompt: string, memory: string | undefined): string {
   }
   return `タスクの記憶（前回までに分かったこと・決めごと）:\n${memory.trimEnd()}\n\n---\n${prompt}`;
 }
+
+export const memoryBegin = "RELOQUI_MEMORY_BEGIN";
+export const memoryEnd = "RELOQUI_MEMORY_END";
+
+export type ExtractedMemory = { body: string; memory?: string };
+
+// 目印の行がちょうど 1 組そろっているときだけ、記憶を取り出す。崩れた出力では、記憶を変えないように何も取り出さない
+export function extractMemory(output: string): ExtractedMemory {
+  const lines = output.split("\n");
+  const begins = lines.flatMap((line, index) => (line.trim() === memoryBegin ? [index] : []));
+  const ends = lines.flatMap((line, index) => (line.trim() === memoryEnd ? [index] : []));
+  if (begins.length !== 1 || ends.length !== 1 || begins[0] > ends[0]) {
+    return { body: output };
+  }
+  const [begin, end] = [begins[0], ends[0]];
+  return {
+    body: [...lines.slice(0, begin), ...lines.slice(end + 1)].join("\n"),
+    memory: lines.slice(begin + 1, end).join("\n"),
+  };
+}

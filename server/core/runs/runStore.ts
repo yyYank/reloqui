@@ -14,6 +14,8 @@ export type Run = {
   output?: string;
   // 実行した時点で判定した結果。古い実行には無い
   outcome?: Outcome;
+  // この実行の出力から、タスクの記憶を置き換えた
+  memoryUpdated?: true;
   error?: string;
 };
 
@@ -27,8 +29,14 @@ export class JsonRunStore {
     return run;
   }
 
-  async succeed(id: string, output: string, now = new Date(), outcome?: Outcome): Promise<void> {
-    await this.update(id, { status: "succeeded", finishedAt: now.toISOString(), output, ...(outcome && { outcome }) });
+  async succeed(id: string, output: string, now = new Date(), outcome?: Outcome, memoryUpdated = false): Promise<void> {
+    await this.update(id, {
+      status: "succeeded",
+      finishedAt: now.toISOString(),
+      output,
+      ...(outcome && { outcome }),
+      ...(memoryUpdated && { memoryUpdated: true as const }),
+    });
   }
 
   async fail(id: string, error: string, now = new Date()): Promise<void> {

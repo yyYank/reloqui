@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { withStatusInstruction } from "./outcome";
 import { JsonRunStore } from "./runStore";
 import { createAgentRunner, runTask } from "./runTask";
-import { withMemory } from "../schedules/taskMemory";
+import { FileTaskMemoryStore, withMemory } from "../schedules/taskMemory";
 
 describe("runTask", () => {
   let dir: string;
@@ -113,7 +113,10 @@ describe("runTask", () => {
         return { output: "ok", outcome: "done" as const };
       },
     };
-    const memoryStore = { read: async (taskId: string) => (taskId === "task-1" ? "報告は 3 行以内で書く" : undefined) };
+    const memoryStore = {
+      read: async (taskId: string) => (taskId === "task-1" ? "報告は 3 行以内で書く" : undefined),
+      write: async () => {},
+    };
 
     await runTask(
       { id: "task-1", title: "朝の棚卸し", prompt: "IssueとPRを確認して" },
@@ -133,7 +136,7 @@ describe("runTask", () => {
         return { output: "ok", outcome: "done" as const };
       },
     };
-    const memoryStore = { read: async () => "報告は 3 行以内で書く" };
+    const memoryStore = { read: async () => "報告は 3 行以内で書く", write: async () => {} };
 
     await runTask(
       { id: "task-1", title: "同期", prompt: "git pull", agent: "command" },
@@ -151,6 +154,7 @@ describe("runTask", () => {
       read: async (): Promise<string | undefined> => {
         throw new Error("EACCES: 記憶を読めません");
       },
+      write: async () => {},
     };
     const logs: string[] = [];
 
@@ -161,5 +165,84 @@ describe("runTask", () => {
 
     expect(await runStore.get(run.id)).toMatchObject({ status: "failed", error: "EACCES: 記憶を読めません" });
     expect(logs).toHaveLength(1);
+  });
+
+  // 目印で囲んだ記憶を出力した実行では、記憶を置き換え、本文から記憶を除いて記録することを検証する
+  it("出力の記憶でタスクの記憶を置き換える", async () => {
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const memoryStore = new FileTaskMemoryStore(join(dir, "memory"));
+    await memoryStore.write("task-1", "古い記憶");
+    const runner = {
+      run: async () => ({
+        output: "見ました\nRELOQUI_MEMORY_BEGIN\n新しい記憶\nRELOQUI_MEMORY_END\nRELOQUI_STATUS: needs-review",
+        outcome: "needs-review" as const,
+      }),
+    };
+
+    const run = await runTask(
+      { id: "task-1", title: "朝の棚卸し", prompt: "棚卸しして" },
+      { runStore, runner, memoryStore },
+    );
+
+    expect(await memoryStore.read("task-1")).toBe("新しい記憶");
+    expect(await runStore.get(run.id)).toMatchObject({
+      status: "succeeded",
+      output: "見ました\nRELOQUI_STATUS: needs-review",
+      outcome: "needs-review",
+      memoryUpdated: true,
+    });
+  });
+
+  // 目印のない出力では、記憶も本文も変えないことを検証する
+  it("記憶を出力しなければ記憶を変えない", async () => {
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const memoryStore = new FileTaskMemoryStore(join(dir, "memory"));
+    await memoryStore.write("task-1", "古い記憶");
+    const runner = { run: async () => ({ output: "見ました\nRELOQUI_STATUS: done", outcome: "done" as const }) };
+
+    const run = await runTask(
+      { id: "task-1", title: "朝の棚卸し", prompt: "棚卸しして" },
+      { runStore, runner, memoryStore },
+    );
+
+    expect(await memoryStore.read("task-1")).toBe("古い記憶");
+    const recorded = await runStore.get(run.id);
+    expect(recorded).toMatchObject({ output: "見ました\nRELOQUI_STATUS: done" });
+    expect(recorded?.memoryUpdated).toBeUndefined();
+  });
+
+  // 失敗した実行では、記憶を変えないことを検証する
+  it("失敗した実行では記憶を変えない", async () => {
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const memoryStore = new FileTaskMemoryStore(join(dir, "memory"));
+    await memoryStore.write("task-1", "古い記憶");
+    const runner = {
+      run: async (): Promise<{ output: string; outcome: "done" }> => {
+        throw new Error("CLIが異常終了した");
+      },
+    };
+
+    await runTask(
+      { id: "task-1", title: "朝の棚卸し", prompt: "棚卸しして" },
+      { runStore, runner, memoryStore, logError: () => {} },
+    );
+
+    expect(await memoryStore.read("task-1")).toBe("古い記憶");
+  });
+
+  // command のタスクは AI を介さないので、出力に目印があっても記憶を変えないことを検証する
+  it("commandのタスクでは出力から記憶を変えない", async () => {
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const memoryStore = new FileTaskMemoryStore(join(dir, "memory"));
+    const output = "RELOQUI_MEMORY_BEGIN\n記憶\nRELOQUI_MEMORY_END";
+    const runner = { run: async () => ({ output, outcome: "done" as const }) };
+
+    const run = await runTask(
+      { id: "task-1", title: "表示", prompt: "cat notes.txt", agent: "command" },
+      { runStore, runner, memoryStore },
+    );
+
+    expect(await memoryStore.read("task-1")).toBeUndefined();
+    expect(await runStore.get(run.id)).toMatchObject({ output });
   });
 });

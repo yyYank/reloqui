@@ -11,6 +11,15 @@ describe("outcome", () => {
     expect(prompt).toContain("RELOQUI_STATUS: needs-review");
   });
 
+  // 次回へ引き継ぎたいことを、目印の行で囲んで記憶の全文として書くルールを付け足すことを検証する
+  it("指示文に記憶の書き方を付け足す", () => {
+    const prompt = withStatusInstruction("同期して");
+
+    expect(prompt).toContain("RELOQUI_MEMORY_BEGIN");
+    expect(prompt).toContain("RELOQUI_MEMORY_END");
+    expect(prompt.trimEnd().endsWith("RELOQUI_STATUS: needs-review")).toBe(true);
+  });
+
   // 最後の行の申告が done のときだけ完了とし、それ以外は要確認にすることを検証する
   it("最後の行の申告から結果を判定する", () => {
     expect(parseOutcome("3件を変更しました\nRELOQUI_STATUS: done\n")).toBe("done");

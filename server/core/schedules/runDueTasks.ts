@@ -1,6 +1,6 @@
 import type { JsonRunStore } from "../runs/runStore";
 import { type Runner, runTask } from "../runs/runTask";
-import type { TaskMemoryReader } from "./taskMemory";
+import type { TaskMemoryStore } from "./taskMemory";
 import { isDue } from "./schedule";
 import type { AgentName, JsonTaskStore } from "./taskStore";
 
@@ -8,7 +8,7 @@ export type RunDueTasksDeps = {
   taskStore: JsonTaskStore;
   runStore: JsonRunStore;
   runners: Record<AgentName, Runner>;
-  memoryStore?: TaskMemoryReader;
+  memoryStore?: TaskMemoryStore;
 };
 
 export async function runDueTasks(deps: RunDueTasksDeps, now: Date): Promise<void> {

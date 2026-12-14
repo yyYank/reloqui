@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { withStatusInstruction } from "./outcome";
 import { JsonRunStore } from "./runStore";
 import { createAgentRunner, runTask } from "./runTask";
+import { withMemory } from "./taskMemory";
 
 describe("runTask", () => {
   let dir: string;
@@ -100,5 +101,65 @@ describe("runTask", () => {
     const runner = createAgentRunner({ ask: async () => "同期しました\nRELOQUI_STATUS: done" });
 
     expect(await runner.run("同期して", {})).toEqual({ output: "同期しました\nRELOQUI_STATUS: done", outcome: "done" });
+  });
+
+  // 記憶があるタスクでは、記憶の全文を添えた指示文がランナーに渡ることを検証する
+  it("記憶があるタスクは記憶を添えた指示文で実行する", async () => {
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const prompts: string[] = [];
+    const runner = {
+      run: async (prompt: string) => {
+        prompts.push(prompt);
+        return { output: "ok", outcome: "done" as const };
+      },
+    };
+    const memoryStore = { read: async (taskId: string) => (taskId === "task-1" ? "報告は 3 行以内で書く" : undefined) };
+
+    await runTask(
+      { id: "task-1", title: "朝の棚卸し", prompt: "IssueとPRを確認して" },
+      { runStore, runner, memoryStore },
+    );
+
+    expect(prompts).toEqual([withMemory("IssueとPRを確認して", "報告は 3 行以内で書く")]);
+  });
+
+  // command のタスクは AI を介さないので、記憶があっても実行するコマンドを変えないことを検証する
+  it("commandのタスクには記憶を添えない", async () => {
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const prompts: string[] = [];
+    const runner = {
+      run: async (prompt: string) => {
+        prompts.push(prompt);
+        return { output: "ok", outcome: "done" as const };
+      },
+    };
+    const memoryStore = { read: async () => "報告は 3 行以内で書く" };
+
+    await runTask(
+      { id: "task-1", title: "同期", prompt: "git pull", agent: "command" },
+      { runStore, runner, memoryStore },
+    );
+
+    expect(prompts).toEqual(["git pull"]);
+  });
+
+  // 記憶を読めないときは、失敗として記録しログに出すことを検証する
+  it("記憶を読めないと実行がfailedになる", async () => {
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const runner = { run: async () => ({ output: "ok", outcome: "done" as const }) };
+    const memoryStore = {
+      read: async (): Promise<string | undefined> => {
+        throw new Error("EACCES: 記憶を読めません");
+      },
+    };
+    const logs: string[] = [];
+
+    const run = await runTask(
+      { id: "task-1", title: "朝の棚卸し", prompt: "IssueとPRを確認して" },
+      { runStore, runner, memoryStore, logError: (message) => logs.push(message) },
+    );
+
+    expect(await runStore.get(run.id)).toMatchObject({ status: "failed", error: "EACCES: 記憶を読めません" });
+    expect(logs).toHaveLength(1);
   });
 });

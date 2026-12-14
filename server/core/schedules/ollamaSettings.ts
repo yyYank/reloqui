@@ -8,6 +8,8 @@ export type OllamaSettings = {
   mcpServers: McpServer[];
   // codex の利用状況の送信や web 検索など、ollama 以外への送信を止める
   blockOutbound: boolean;
+  // codex を動かす前に reloqui が動かすコマンド（command ランナーと同じ書き方）。出力を指示文に添える
+  readFirst?: string;
 };
 
 // 動作と通信先を確かめた設定
@@ -52,11 +54,14 @@ export function parseOllamaSettings(value: unknown): OllamaSettings | undefined 
   if (value === undefined) {
     return defaultOllamaSettings;
   }
-  const { model, baseUrl, mcpServers, blockOutbound } = (value ?? {}) as Record<string, unknown>;
+  const { model, baseUrl, mcpServers, blockOutbound, readFirst } = (value ?? {}) as Record<string, unknown>;
   if (typeof model !== "string" || !modelPattern.test(model) || !isLocalUrl(baseUrl)) {
     return undefined;
   }
   if (!Array.isArray(mcpServers) || !mcpServers.every(isMcpServer) || typeof blockOutbound !== "boolean") {
+    return undefined;
+  }
+  if (readFirst !== undefined && typeof readFirst !== "string") {
     return undefined;
   }
   return {
@@ -64,5 +69,7 @@ export function parseOllamaSettings(value: unknown): OllamaSettings | undefined 
     baseUrl,
     mcpServers: mcpServers.map(({ name, url }) => ({ name, url })),
     blockOutbound,
+    // 空なら先に動かすものはないので持たない
+    ...(readFirst?.trim() && { readFirst }),
   };
 }

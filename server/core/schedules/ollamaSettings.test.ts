@@ -48,4 +48,15 @@ describe("parseOllamaSettings", () => {
     expect(parseOllamaSettings({ ...base, mcpServers: [{ name: "a", url: "ftp://a.example/mcp" }] })).toBeUndefined();
     expect(parseOllamaSettings({ ...base, blockOutbound: "yes" })).toBeUndefined();
   });
+
+  // 先に動かすコマンドは任意で、文字列なら受け付け、空なら持たないことを検証する
+  it("先に動かすコマンドは任意で、空なら持たない", () => {
+    const base = { ...defaultOllamaSettings };
+    expect(parseOllamaSettings({ ...base, readFirst: "slack api conversations.history channel=C1" })).toEqual({
+      ...base,
+      readFirst: "slack api conversations.history channel=C1",
+    });
+    expect(parseOllamaSettings({ ...base, readFirst: "  " })).toEqual(base);
+    expect(parseOllamaSettings({ ...base, readFirst: ["ls"] })).toBeUndefined();
+  });
 });

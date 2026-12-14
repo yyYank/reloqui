@@ -8,6 +8,7 @@ import { withStatusInstruction } from "./core/runs/outcome";
 import { JsonProjectStore } from "./core/projects/projectStore";
 import { JsonRunStore } from "./core/runs/runStore";
 import { createAgentRunner } from "./core/runs/runTask";
+import { defaultOllamaSettings } from "./core/schedules/ollamaSettings";
 import { FileTaskMemoryStore, withMemory } from "./core/schedules/taskMemory";
 import { SUGGEST_TASK_ID } from "./core/suggestions/runSuggestions";
 import { JsonSettingsStore } from "./core/settings/settingsStore";
@@ -196,6 +197,33 @@ describe("app", () => {
     expect(denied.status).toBe(400);
     expect((await denied.json()).error).toContain("2行目");
     expect(injected.status).toBe(400);
+    expect(await taskStore.list()).toHaveLength(1);
+  });
+
+  // ollama の先に動かすコマンドも、登録するときに許可リストと照らし合わせ、合わなければ 400 で理由つきで断ることを検証する
+  it("POST /api/schedules で ollama の先に動かすコマンドは許可したコマンドだけ登録できる", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const post = (readFirst: string) =>
+      app.request("/api/schedules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: "Slack",
+          prompt: "要約して",
+          schedule: "09:00",
+          agent: "ollama",
+          cwd: dir,
+          ollama: { ...defaultOllamaSettings, readFirst },
+        }),
+      });
+
+    const created = await post("git fetch");
+    const denied = await post("git fetch\nrm -rf logs");
+
+    expect(created.status).toBe(201);
+    expect(await created.json()).toMatchObject({ ollama: { readFirst: "git fetch" } });
+    expect(denied.status).toBe(400);
+    expect((await denied.json()).error).toContain("2行目");
     expect(await taskStore.list()).toHaveLength(1);
   });
 

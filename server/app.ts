@@ -58,12 +58,13 @@ export function createApp({
   // 開いている別のサイトから書き換えのリクエストを送られないように、同じ origin 以外を断る
   app.use(csrf());
 
-  // command ランナーは、登録するときにも許可リストと照らし合わせる。合わなければ理由を返す
+  // command ランナーと ollama の先に動かすコマンドは、登録するときにも許可リストと照らし合わせる。合わなければ理由を返す
   const commandError = async (input: NewTask): Promise<string | undefined> => {
-    if (!isCommand(input.agent)) {
+    const source = isCommand(input.agent) ? input.prompt : input.ollama?.readFirst;
+    if (source === undefined) {
       return undefined;
     }
-    const compiled = compile(input.prompt, (await settingsStore.get()).commands.allowed);
+    const compiled = compile(source, (await settingsStore.get()).commands.allowed);
     return compiled.ok ? undefined : compiled.reason;
   };
 

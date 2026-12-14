@@ -1,5 +1,6 @@
 import {
   Archive,
+  Brain,
   Lightbulb,
   Calendar,
   Clock,
@@ -410,6 +411,13 @@ function InboxDetail({ item, now, reload }: { item: InboxItem; now: Date; reload
           <p className="muted">{runLabel}</p>
         </div>
       </div>
+
+      {item.memoryUpdated && (
+        <p className="memory-updated">
+          <Brain size={16} />
+          記憶を更新しました。内容は Schedules のタスクで見られます。
+        </p>
+      )}
 
       <div className="summary">
         <h3>サマリー</h3>

@@ -18,6 +18,8 @@ export type InboxEntry = {
   body: string;
   // 前回の結果を添えて続きを頼めるか。AI を介さないシェルの実行では頼めない
   canContinue: boolean;
+  // この実行がタスクの記憶を置き換えたとき true。それ以外は持たない
+  memoryUpdated?: true;
   startedAt: string;
   finishedAt: string;
 };
@@ -60,6 +62,7 @@ export async function listInbox({
       status: run.status === "succeeded" ? outcomeOf(run) : "needs-review",
       body: runBody(run),
       canContinue: !isCommand(task?.agent),
+      ...(run.memoryUpdated && { memoryUpdated: true as const }),
       startedAt: run.startedAt,
       finishedAt: run.finishedAt,
     });

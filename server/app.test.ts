@@ -754,6 +754,21 @@ describe("app", () => {
     expect(await memoryStore.read(command.id)).toBeUndefined();
   });
 
+  // 記憶を置き換えた実行は、Inbox の項目にそのことが出ることを検証する
+  it("GET /api/inbox で記憶を置き換えた実行に印が付く", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const task = await taskStore.create({ title: "朝の棚卸し", prompt: "棚卸しして" });
+    const updated = await runStore.start(task.id, new Date("2026-11-27T08:00:00.000Z"));
+    await runStore.succeed(updated.id, "見ました", new Date("2026-11-27T08:01:00.000Z"), "done", true);
+    const plain = await runStore.start(task.id, new Date("2026-11-26T08:00:00.000Z"));
+    await runStore.succeed(plain.id, "見ました", new Date("2026-11-26T08:01:00.000Z"), "done");
+
+    const entries = (await (await app.request("/api/inbox")).json()) as { id: string; memoryUpdated?: true }[];
+
+    expect(entries.find((entry) => entry.id === updated.id)?.memoryUpdated).toBe(true);
+    expect(entries.find((entry) => entry.id === plain.id)).not.toHaveProperty("memoryUpdated");
+  });
+
   // 提案をアーカイブすると Inbox から外れることを検証する
   it("POST /api/suggestions/:id/archive で提案を外す", async () => {
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });

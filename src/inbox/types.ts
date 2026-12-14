@@ -19,4 +19,6 @@ export type InboxItem = {
   sections: InboxSection[];
   // 前回の結果を添えて続きを頼めるか。シェルの実行では頼めない
   canContinue: boolean;
+  // この実行がタスクの記憶を置き換えたか
+  memoryUpdated: boolean;
 };

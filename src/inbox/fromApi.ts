@@ -7,6 +7,7 @@ export type ApiInboxEntry = {
   status: "needs-review" | "done" | "suggestion";
   body: string;
   canContinue: boolean;
+  memoryUpdated?: true;
   startedAt: string;
   finishedAt: string;
 };
@@ -24,5 +25,6 @@ export function fromApi(entry: ApiInboxEntry): InboxItem {
     summary: entry.body,
     sections: [],
     canContinue: entry.canContinue,
+    memoryUpdated: entry.memoryUpdated === true,
   };
 }

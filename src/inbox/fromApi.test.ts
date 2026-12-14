@@ -26,7 +26,25 @@ describe("fromApi", () => {
       summary: "\n順調です。\n停滞は2件です。",
       sections: [],
       canContinue: false,
+      memoryUpdated: false,
     });
+  });
+
+  // 記憶を置き換えた実行は、そのことが画面の項目に残ることを検証する
+  it("記憶を置き換えた実行の印を引き継ぐ", () => {
+    const item = fromApi({
+      id: "run-2",
+      kind: "run",
+      title: "朝の棚卸し",
+      status: "done",
+      body: "見ました",
+      canContinue: true,
+      memoryUpdated: true,
+      startedAt: "2026-11-27T08:00:00.000Z",
+      finishedAt: "2026-11-27T08:02:00.000Z",
+    });
+
+    expect(item.memoryUpdated).toBe(true);
   });
 
   // 提案の項目は「提案」の種類として変換することを検証する

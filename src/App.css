@@ -535,6 +535,13 @@ p {
   color: var(--done-text);
 }
 
+.memory-updated {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--done-text);
+}
+
 .task-memory {
   display: flex;
   flex-direction: column;

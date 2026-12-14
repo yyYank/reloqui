@@ -24,8 +24,9 @@ const blockOutboundArgs = [
   ["features.apps", "false"],
 ].flatMap(([key, value]) => ["-c", `${key}=${value}`]);
 
-// slack などの CLI を動かせるように、作業フォルダへの書き込みと通信を許可する
-const writableSandboxArgs = ["-s", "workspace-write", "-c", "sandbox_workspace_write.network_access=true"];
+// Slack などは reloqui が先に読んで指示文に添えるので、codex のコマンドには通信を許さない。
+// 文中の指示にモデルが従っても、読んだ内容をコマンドで外へ送れないようにする。設定ファイルに頼らず引数で必ず付ける
+const writableSandboxArgs = ["-s", "workspace-write", "-c", "sandbox_workspace_write.network_access=false"];
 
 // "-" を渡すと codex exec は指示文を stdin から読む
 export function createOllamaAgent(

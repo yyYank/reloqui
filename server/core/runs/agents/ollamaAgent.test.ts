@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createOllamaAgent } from "./ollamaAgent";
 
-const sandboxArgs = ["-s", "workspace-write", "-c", "sandbox_workspace_write.network_access=true"];
+// Slack などは reloqui が先に読むので、codex のコマンドの通信は止める。設定ファイルによらず引数で必ず付く
+const sandboxArgs = ["-s", "workspace-write", "-c", "sandbox_workspace_write.network_access=false"];
 
 function recordingExec(calls: unknown[]) {
   return async (command: string, args: string[], input: string, options: unknown) => {

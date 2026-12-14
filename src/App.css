@@ -503,7 +503,8 @@ p {
   gap: 8px;
 }
 
-.mcp-servers .field-label {
+.mcp-servers .field-label,
+.memory-diff .field-label {
   font-weight: 600;
 }
 
@@ -557,6 +558,33 @@ p {
   gap: 8px;
   margin: 0;
   font-size: 18px;
+}
+
+.memory-change {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.memory-diff {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  width: 100%;
+}
+
+.memory-diff pre {
+  max-height: 240px;
+  margin: 4px 0 0;
+  padding: 12px;
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .last-run {

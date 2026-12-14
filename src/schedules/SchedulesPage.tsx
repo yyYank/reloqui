@@ -1,8 +1,9 @@
-import { Brain, Calendar, Copy, Play, Plus, Save, Trash2, X } from "lucide-react";
+import { Brain, Calendar, Copy, Play, Plus, Save, Trash2, Undo2, X } from "lucide-react";
 import { type SubmitEvent, useEffect, useState } from "react";
 import { renderMarkdown } from "../markdown/renderMarkdown";
 import { folderChoice, type ProjectOption } from "./folderChoice";
 import { lastRunLabel } from "./lastRunLabel";
+import { type MemoryChange, memoryChangeLabel } from "./memoryChangeLabel";
 import { type Repeat, repeatLabel, weekdayNames } from "./repeatLabel";
 import {
   type AgentName,
@@ -79,20 +80,24 @@ export function SchedulesPage() {
   const [savedMemory, setSavedMemory] = useState<string>();
   const [memoryDraft, setMemoryDraft] = useState("");
   const [memoryMessage, setMemoryMessage] = useState<string>();
+  const [lastChange, setLastChange] = useState<MemoryChange>();
+  const showMemory = ({ memory, lastChange }: { memory: string; lastChange?: MemoryChange }) => {
+    setSavedMemory(memory);
+    setMemoryDraft(memory);
+    setLastChange(lastChange);
+  };
 
   useEffect(() => {
     setSavedMemory(undefined);
     setMemoryDraft("");
+    setLastChange(undefined);
     setMemoryMessage(undefined);
     if (!memoryTaskId) {
       return;
     }
     fetch(`/api/schedules/${memoryTaskId}/memory`)
       .then((res) => (res.ok ? res.json() : Promise.reject()))
-      .then(({ memory }: { memory: string }) => {
-        setSavedMemory(memory);
-        setMemoryDraft(memory);
-      })
+      .then(showMemory)
       .catch(() => setMemoryMessage("記憶を読み込めませんでした"));
   }, [memoryTaskId]);
 
@@ -109,7 +114,7 @@ export function SchedulesPage() {
       setMemoryMessage("記憶を保存できませんでした");
       return;
     }
-    setSavedMemory(memoryDraft);
+    showMemory(await (await fetch(`/api/schedules/${memoryTaskId}/memory`)).json());
     setMemoryMessage(
       memoryDraft.trim() === ""
         ? "記憶を空にしました。次の実行から添えません。"
@@ -182,6 +187,19 @@ export function SchedulesPage() {
     }
     reset();
     await load();
+  };
+
+  const undoMemory = async () => {
+    if (!memoryTaskId) {
+      return;
+    }
+    const res = await fetch(`/api/schedules/${memoryTaskId}/memory/undo`, { method: "POST" });
+    if (!res.ok) {
+      setMemoryMessage("記憶を元に戻せませんでした");
+      return;
+    }
+    showMemory(await res.json());
+    setMemoryMessage("記憶を元に戻しました。次の実行から戻した内容を添えます。");
   };
 
   return (
@@ -442,6 +460,26 @@ export function SchedulesPage() {
                 placeholder="報告は 3 行以内で書く"
               />
             </label>
+            {lastChange && (
+              <div className="memory-change">
+                <p className="muted">直前の変更：{memoryChangeLabel(lastChange, now)}</p>
+                {/* 前後を見比べるので、Markdown にせず文字のまま並べる */}
+                <div className="memory-diff">
+                  <div>
+                    <span className="field-label">変更前</span>
+                    <pre>{lastChange.before || "（記憶なし）"}</pre>
+                  </div>
+                  <div>
+                    <span className="field-label">変更後</span>
+                    <pre>{lastChange.after || "（記憶なし）"}</pre>
+                  </div>
+                </div>
+                <button type="button" className="secondary" onClick={undoMemory}>
+                  <Undo2 size={18} />
+                  元に戻す
+                </button>
+              </div>
+            )}
             {memoryMessage && <p className="form-notice">{memoryMessage}</p>}
             <div className="actions">
               <button type="button" className="secondary" onClick={saveMemory} disabled={memoryDraft === savedMemory}>

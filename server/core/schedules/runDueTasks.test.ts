@@ -6,6 +6,7 @@ import { withStatusInstruction } from "../runs/outcome";
 import { runDueTasks } from "./runDueTasks";
 import { JsonRunStore } from "../runs/runStore";
 import { createAgentRunner, type Runner } from "../runs/runTask";
+import { withMemory } from "../runs/taskMemory";
 import { JsonTaskStore } from "./taskStore";
 
 // どのエージェント名で呼ばれても同じ実行方法で動かす
@@ -109,5 +110,26 @@ describe("runDueTasks", () => {
     );
 
     expect(prompts).toEqual([withStatusInstruction("金曜")]);
+  });
+
+  // 定期実行でも、タスクの記憶を添えた指示文で実行することを検証する
+  it("定期実行に記憶を添える", async () => {
+    const taskStore = new JsonTaskStore(join(dir, "tasks.json"));
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    await taskStore.create({ title: "朝の棚卸し", prompt: "棚卸しして", schedule: "09:00" });
+    const prompts: string[] = [];
+    const runners = sameRunners(
+      createAgentRunner({
+        ask: async (prompt) => {
+          prompts.push(prompt);
+          return "ok";
+        },
+      }),
+    );
+    const memoryStore = { read: async () => "報告は 3 行以内で書く" };
+
+    await runDueTasks({ taskStore, runStore, runners, memoryStore }, new Date(2026, 10, 27, 9, 30));
+
+    expect(prompts).toEqual([withStatusInstruction(withMemory("棚卸しして", "報告は 3 行以内で書く"))]);
   });
 });

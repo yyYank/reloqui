@@ -9,6 +9,7 @@ import type { JsonRunStore } from "./core/runs/runStore";
 import { type JsonSettingsStore, parseSettings } from "./core/settings/settingsStore";
 import type { JsonSuggestionStore } from "./core/suggestions/suggestionStore";
 import { type Runner, runTask } from "./core/runs/runTask";
+import type { TaskMemoryReader } from "./core/runs/taskMemory";
 import { isDirectory, listSchedules, parseNewSchedule } from "./core/schedules/schedules";
 import { compile } from "./core/runs/sh";
 import { isCommand } from "./core/runs/commandRunner";
@@ -21,6 +22,8 @@ export type AppDeps = {
   settingsStore: JsonSettingsStore;
   suggestionStore: JsonSuggestionStore;
   runners: Record<AgentName, Runner>;
+  // 省略すると記憶を添えない
+  memoryStore?: TaskMemoryReader;
 };
 
 const localHosts = ["localhost", "127.0.0.1"];
@@ -34,7 +37,15 @@ async function readInstruction(req: { json: () => Promise<unknown> }): Promise<s
   return typeof instruction === "string" && instruction.trim() !== "" ? instruction.trim() : undefined;
 }
 
-export function createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners }: AppDeps) {
+export function createApp({
+  taskStore,
+  runStore,
+  projectStore,
+  settingsStore,
+  suggestionStore,
+  runners,
+  memoryStore,
+}: AppDeps) {
   const app = new Hono().basePath("/api");
 
   // 手元でだけ使う API。別の名前で 127.0.0.1 に向けた DNS rebinding で読まれないように、Host を確かめる
@@ -104,7 +115,7 @@ export function createApp({ taskStore, runStore, projectStore, settingsStore, su
     if (!task) {
       return c.json({ error: "not found" }, 404);
     }
-    runTask(task, { runStore, runner: runners[task.agent ?? "claude"] }).catch((error) => {
+    runTask(task, { runStore, runner: runners[task.agent ?? "claude"], memoryStore }).catch((error) => {
       console.error("run now failed", error);
     });
     return c.body(null, 202);
@@ -139,7 +150,7 @@ export function createApp({ taskStore, runStore, projectStore, settingsStore, su
       return c.json({ error: "コマンドの実行は続きを頼めません" }, 400);
     }
     const prompt = continuationPrompt(task.prompt, runBody(previous), await readInstruction(c.req));
-    runTask({ ...task, prompt }, { runStore, runner: runners[task.agent ?? "claude"] }).catch((error) => {
+    runTask({ ...task, prompt }, { runStore, runner: runners[task.agent ?? "claude"], memoryStore }).catch((error) => {
       console.error("continue failed", error);
     });
     return c.body(null, 202);
@@ -204,7 +215,7 @@ export function createApp({ taskStore, runStore, projectStore, settingsStore, su
     });
     await suggestionStore.update(suggestion.id, { archivedAt: new Date().toISOString(), acceptedTaskId: task.id });
     const prompt = instruction ? `${task.prompt}\n\n追加の指示:\n${instruction}` : task.prompt;
-    runTask({ ...task, prompt }, { runStore, runner: runners.codex }).catch((error) => {
+    runTask({ ...task, prompt }, { runStore, runner: runners.codex, memoryStore }).catch((error) => {
       console.error("accept suggestion failed", error);
     });
     return c.body(null, 202);

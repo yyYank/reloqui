@@ -15,6 +15,7 @@ import { JsonSettingsStore } from "./core/settings/settingsStore";
 import { JsonSuggestionStore } from "./core/suggestions/suggestionStore";
 import { JsonTaskStore } from "./core/schedules/taskStore";
 import { createCommandRunner } from "./core/runs/commandRunner";
+import { FileTaskMemoryStore } from "./core/runs/taskMemory";
 
 const port = 13100;
 const dataDir = join(process.cwd(), "data");
@@ -34,6 +35,7 @@ const deps = {
     ollama: createOllamaRunner(dataDir),
     command: createCommandRunner(async () => (await settingsStore.get()).commands.allowed),
   },
+  memoryStore: new FileTaskMemoryStore(join(dataDir, "memory")),
 };
 
 const suggestDeps = { ...deps, exec: execWithStdin, agent: createCodexAgent(execWithStdin, { readOnly: true }) };

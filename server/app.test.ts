@@ -8,6 +8,7 @@ import { withStatusInstruction } from "./core/runs/outcome";
 import { JsonProjectStore } from "./core/projects/projectStore";
 import { JsonRunStore } from "./core/runs/runStore";
 import { createAgentRunner } from "./core/runs/runTask";
+import { withMemory } from "./core/runs/taskMemory";
 import { SUGGEST_TASK_ID } from "./core/suggestions/runSuggestions";
 import { JsonSettingsStore } from "./core/settings/settingsStore";
 import { JsonSuggestionStore } from "./core/suggestions/suggestionStore";
@@ -672,6 +673,43 @@ describe("app", () => {
       { prompt: withStatusInstruction("PR #12 をレビューして\n\n追加の指示:\nコメントは日本語で"), cwd: dir },
     ]);
     expect((await app.request("/api/suggestions/missing/accept", { method: "POST" })).status).toBe(404);
+  });
+
+  // 今すぐ実行・「進める」・提案の実行のどれでも、タスクの記憶を添えた指示文で実行することを検証する
+  it("今すぐ実行・進める・提案の実行に記憶を添える", async () => {
+    const prompts: string[] = [];
+    runners.codex = createAgentRunner({
+      ask: async (prompt) => {
+        prompts.push(prompt);
+        return "ok\nRELOQUI_STATUS: done";
+      },
+    });
+    const memory = "報告は 3 行以内で書く";
+    const memoryStore = { read: async () => memory };
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners, memoryStore });
+    const task = await taskStore.create({ title: "同期", prompt: "同期して", agent: "codex" });
+    const project = await projectStore.create({ name: "reloqui", path: dir });
+    const [suggestion] = await suggestionStore.addMany(
+      [{ projectId: project.id, title: "PR #12 をレビュー", reason: "止まっている", prompt: "PR #12 をレビューして" }],
+      "run-0",
+    );
+
+    await app.request(`/api/schedules/${task.id}/run`, { method: "POST" });
+    await vi.waitFor(async () => {
+      expect(await runStore.latestByTask(task.id)).toMatchObject({ status: "succeeded" });
+    });
+    const previous = await runStore.latestByTask(task.id);
+    await app.request(`/api/inbox/${previous?.id}/continue`, { method: "POST" });
+    await app.request(`/api/suggestions/${suggestion.id}/accept`, { method: "POST" });
+    await vi.waitFor(() => expect(prompts).toHaveLength(3));
+
+    expect(prompts).toEqual(
+      expect.arrayContaining([
+        withStatusInstruction(withMemory("同期して", memory)),
+        withStatusInstruction(withMemory(continuationPrompt("同期して", "ok"), memory)),
+        withStatusInstruction(withMemory("PR #12 をレビューして", memory)),
+      ]),
+    );
   });
 
   // 提案をアーカイブすると Inbox から外れることを検証する

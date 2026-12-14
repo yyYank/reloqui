@@ -121,6 +121,12 @@ export function createApp({
     return c.body(null, 202);
   });
 
+  // 画面に見せる記憶と、直前の変更（あれば）
+  const memoryView = async (store: TaskMemoryStore, taskId: string) => {
+    const lastChange = (await store.changes(taskId)).at(-1);
+    return { memory: (await store.read(taskId)) ?? "", ...(lastChange && { lastChange }) };
+  };
+
   // 次の実行へ引き継ぐ記憶。command のタスクは AI を介さないので、記憶を持たない
   const memoryTask = async (id: string) => {
     const task = await taskStore.get(id);
@@ -138,7 +144,19 @@ export function createApp({
     if ("error" in found) {
       return c.json({ error: found.error }, found.status);
     }
-    return c.json({ memory: (await found.memoryStore.read(found.task.id)) ?? "" });
+    return c.json(await memoryView(found.memoryStore, found.task.id));
+  });
+
+  // 直前の変更の前の内容に戻す。戻す変更がなければ 409
+  app.post("/schedules/:id/memory/undo", async (c) => {
+    const found = await memoryTask(c.req.param("id"));
+    if ("error" in found) {
+      return c.json({ error: found.error }, found.status);
+    }
+    if (!(await found.memoryStore.undo(found.task.id))) {
+      return c.json({ error: "元に戻す変更がありません" }, 409);
+    }
+    return c.json(await memoryView(found.memoryStore, found.task.id));
   });
 
   app.put("/schedules/:id/memory", async (c) => {
@@ -150,7 +168,7 @@ export function createApp({
     if (typeof memory !== "string") {
       return c.json({ error: "記憶を文字列で指定してください" }, 400);
     }
-    await found.memoryStore.write(found.task.id, memory);
+    await found.memoryStore.write(found.task.id, memory, { kind: "human" });
     return c.body(null, 204);
   });
 

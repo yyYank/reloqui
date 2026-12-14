@@ -49,7 +49,7 @@ export async function runTask(
       // 記憶は本文から除いて保存するので、Inbox にも「進める」に添える前回の結果にも混ざらない
       const { body, memory } = extractMemory(output);
       if (memory !== undefined) {
-        await memoryStore.write(task.id, memory);
+        await memoryStore.write(task.id, memory, { kind: "run", runId: run.id });
       }
       await runStore.succeed(run.id, body, new Date(), outcome, memory !== undefined);
     }

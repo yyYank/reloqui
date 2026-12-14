@@ -116,6 +116,8 @@ describe("runTask", () => {
     const memoryStore = {
       read: async (taskId: string) => (taskId === "task-1" ? "報告は 3 行以内で書く" : undefined),
       write: async () => {},
+      changes: async () => [],
+      undo: async () => false,
     };
 
     await runTask(
@@ -136,7 +138,12 @@ describe("runTask", () => {
         return { output: "ok", outcome: "done" as const };
       },
     };
-    const memoryStore = { read: async () => "報告は 3 行以内で書く", write: async () => {} };
+    const memoryStore = {
+      read: async () => "報告は 3 行以内で書く",
+      write: async () => {},
+      changes: async () => [],
+      undo: async () => false,
+    };
 
     await runTask(
       { id: "task-1", title: "同期", prompt: "git pull", agent: "command" },
@@ -155,6 +162,8 @@ describe("runTask", () => {
         throw new Error("EACCES: 記憶を読めません");
       },
       write: async () => {},
+      changes: async () => [],
+      undo: async () => false,
     };
     const logs: string[] = [];
 
@@ -171,7 +180,7 @@ describe("runTask", () => {
   it("出力の記憶でタスクの記憶を置き換える", async () => {
     const runStore = new JsonRunStore(join(dir, "runs.json"));
     const memoryStore = new FileTaskMemoryStore(join(dir, "memory"));
-    await memoryStore.write("task-1", "古い記憶");
+    await memoryStore.write("task-1", "古い記憶", { kind: "human" });
     const runner = {
       run: async () => ({
         output: "見ました\nRELOQUI_MEMORY_BEGIN\n新しい記憶\nRELOQUI_MEMORY_END\nRELOQUI_STATUS: needs-review",
@@ -185,6 +194,11 @@ describe("runTask", () => {
     );
 
     expect(await memoryStore.read("task-1")).toBe("新しい記憶");
+    expect((await memoryStore.changes("task-1")).at(-1)).toMatchObject({
+      before: "古い記憶",
+      after: "新しい記憶",
+      by: { kind: "run", runId: run.id },
+    });
     expect(await runStore.get(run.id)).toMatchObject({
       status: "succeeded",
       output: "見ました\nRELOQUI_STATUS: needs-review",
@@ -197,7 +211,7 @@ describe("runTask", () => {
   it("記憶を出力しなければ記憶を変えない", async () => {
     const runStore = new JsonRunStore(join(dir, "runs.json"));
     const memoryStore = new FileTaskMemoryStore(join(dir, "memory"));
-    await memoryStore.write("task-1", "古い記憶");
+    await memoryStore.write("task-1", "古い記憶", { kind: "human" });
     const runner = { run: async () => ({ output: "見ました\nRELOQUI_STATUS: done", outcome: "done" as const }) };
 
     const run = await runTask(
@@ -215,7 +229,7 @@ describe("runTask", () => {
   it("失敗した実行では記憶を変えない", async () => {
     const runStore = new JsonRunStore(join(dir, "runs.json"));
     const memoryStore = new FileTaskMemoryStore(join(dir, "memory"));
-    await memoryStore.write("task-1", "古い記憶");
+    await memoryStore.write("task-1", "古い記憶", { kind: "human" });
     const runner = {
       run: async (): Promise<{ output: string; outcome: "done" }> => {
         throw new Error("CLIが異常終了した");

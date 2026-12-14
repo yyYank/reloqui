@@ -685,7 +685,12 @@ describe("app", () => {
       },
     });
     const memory = "報告は 3 行以内で書く";
-    const memoryStore = { read: async () => memory, write: async () => {} };
+    const memoryStore = {
+      read: async () => memory,
+      write: async () => {},
+      changes: async () => [],
+      undo: async () => false,
+    };
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners, memoryStore });
     const task = await taskStore.create({ title: "同期", prompt: "同期して", agent: "codex" });
     const project = await projectStore.create({ name: "reloqui", path: dir });
@@ -719,6 +724,7 @@ describe("app", () => {
     const task = await taskStore.create({ title: "同期", prompt: "同期して", agent: "codex" });
 
     expect(await (await app.request(`/api/schedules/${task.id}/memory`)).json()).toEqual({ memory: "" });
+    // 変更がまだなければ lastChange は持たない
     const res = await app.request(`/api/schedules/${task.id}/memory`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -729,7 +735,29 @@ describe("app", () => {
     expect(await memoryStore.read(task.id)).toBe("報告は 3 行以内で書く");
     expect(await (await app.request(`/api/schedules/${task.id}/memory`)).json()).toEqual({
       memory: "報告は 3 行以内で書く",
+      lastChange: { before: "", after: "報告は 3 行以内で書く", by: { kind: "human" }, at: expect.any(String) },
     });
+  });
+
+  // 「元に戻す」で直前の変更の前の内容に戻り、戻す変更がなければ 409 を返すことを検証する
+  it("POST /api/schedules/:id/memory/undo で記憶を元に戻す", async () => {
+    const memoryStore = new FileTaskMemoryStore(join(dir, "memory"));
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners, memoryStore });
+    const task = await taskStore.create({ title: "同期", prompt: "同期して", agent: "codex" });
+    await memoryStore.write(task.id, "人間の決めごと", { kind: "human" });
+    await memoryStore.write(task.id, "実行が書いた記憶", { kind: "run", runId: "run-1" });
+    const undo = () => app.request(`/api/schedules/${task.id}/memory/undo`, { method: "POST" });
+
+    const res = await undo();
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      memory: "人間の決めごと",
+      lastChange: { before: "", after: "人間の決めごと", by: { kind: "human" }, at: expect.any(String) },
+    });
+    expect((await undo()).status).toBe(200);
+    expect((await undo()).status).toBe(409);
+    expect((await app.request("/api/schedules/missing/memory/undo", { method: "POST" })).status).toBe(404);
   });
 
   // 存在しないタスク・記憶が文字列でない入力・command のタスクへの読み書きは、失敗として返すことを検証する

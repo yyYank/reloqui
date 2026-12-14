@@ -21,4 +21,6 @@ export type InboxItem = {
   canContinue: boolean;
   // この実行がタスクの記憶を置き換えたか
   memoryUpdated: boolean;
+  // この実行による記憶の前後。履歴から消えたときは持たない
+  memoryChange?: { before: string; after: string };
 };

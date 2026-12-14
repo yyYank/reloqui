@@ -8,6 +8,7 @@ export type ApiInboxEntry = {
   body: string;
   canContinue: boolean;
   memoryUpdated?: true;
+  memoryChange?: { before: string; after: string };
   startedAt: string;
   finishedAt: string;
 };
@@ -26,5 +27,6 @@ export function fromApi(entry: ApiInboxEntry): InboxItem {
     sections: [],
     canContinue: entry.canContinue,
     memoryUpdated: entry.memoryUpdated === true,
+    ...(entry.memoryChange && { memoryChange: entry.memoryChange }),
   };
 }

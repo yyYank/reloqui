@@ -282,6 +282,20 @@ p {
   color: var(--review-text);
 }
 
+.inbox-row-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.status.memory {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--surface-alt);
+  color: var(--done-text);
+}
+
 .status.done {
   background: var(--done-bg);
   color: var(--done-text);
@@ -569,6 +583,7 @@ p {
 
 .memory-diff {
   display: grid;
+  margin-bottom: 16px;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
   width: 100%;

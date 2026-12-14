@@ -365,7 +365,15 @@ function InboxRow({
           <time>{formatInboxTime(item.receivedAt, now)}</time>
         </span>
         <span className="inbox-row-excerpt">{item.excerpt}</span>
-        <span className={`status ${item.status}`}>{statusLabels[item.status]}</span>
+        <span className="inbox-row-badges">
+          <span className={`status ${item.status}`}>{statusLabels[item.status]}</span>
+          {item.memoryUpdated && (
+            <span className="status memory">
+              <Brain size={12} />
+              記憶を更新
+            </span>
+          )}
+        </span>
       </span>
     </button>
   );
@@ -415,8 +423,20 @@ function InboxDetail({ item, now, reload }: { item: InboxItem; now: Date; reload
       {item.memoryUpdated && (
         <p className="memory-updated">
           <Brain size={16} />
-          記憶を更新しました。内容は Schedules のタスクで見られます。
+          記憶を更新しました。元に戻すときは Schedules のタスクから行います。
         </p>
+      )}
+      {item.memoryChange && (
+        <div className="memory-diff">
+          <div>
+            <span className="field-label">記憶（変更前）</span>
+            <pre>{item.memoryChange.before || "（記憶なし）"}</pre>
+          </div>
+          <div>
+            <span className="field-label">記憶（変更後）</span>
+            <pre>{item.memoryChange.after || "（記憶なし）"}</pre>
+          </div>
+        </div>
       )}
 
       <div className="summary">

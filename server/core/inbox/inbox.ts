@@ -2,6 +2,7 @@ import { outcomeOf, stripStatusLine } from "../runs/outcome";
 import type { JsonProjectStore } from "../projects/projectStore";
 import type { JsonRunStore, Run } from "../runs/runStore";
 import { isCommand } from "../runs/commandRunner";
+import type { TaskMemoryStore } from "../schedules/taskMemory";
 import { type JsonSuggestionStore, SUGGEST_TASK_ID, type Suggestion } from "../suggestions/suggestionStore";
 import type { JsonTaskStore } from "../schedules/taskStore";
 
@@ -20,6 +21,8 @@ export type InboxEntry = {
   canContinue: boolean;
   // この実行がタスクの記憶を置き換えたとき true。それ以外は持たない
   memoryUpdated?: true;
+  // この実行による記憶の変更。履歴から消えた（元に戻した・古くなった）ときは持たない
+  memoryChange?: { before: string; after: string };
   startedAt: string;
   finishedAt: string;
 };
@@ -29,10 +32,20 @@ export type InboxDeps = {
   runStore: JsonRunStore;
   suggestionStore: JsonSuggestionStore;
   projectStore: JsonProjectStore;
+  memoryStore?: TaskMemoryStore;
 };
 
 function suggestionBody(suggestion: Suggestion, projectLabel: string): string {
   return `${suggestion.reason}\n\n**プロジェクト**: ${projectLabel}\n\n**実行する指示文**\n\n${suggestion.prompt}`;
+}
+
+// 実行による記憶の前後を履歴から引く。元に戻した・古くなって履歴から消えたときは、印だけにする
+async function memoryChangeOf(
+  memoryStore: TaskMemoryStore | undefined,
+  run: Run,
+): Promise<{ memoryChange: { before: string; after: string } } | undefined> {
+  const change = (await memoryStore?.changes(run.taskId))?.find((c) => c.by.kind === "run" && c.by.runId === run.id);
+  return change && { memoryChange: { before: change.before, after: change.after } };
 }
 
 // 終わった実行（アーカイブ済みを除く）と未対応の提案を新しい順に並べる。
@@ -42,6 +55,7 @@ export async function listInbox({
   runStore,
   suggestionStore,
   projectStore,
+  memoryStore,
 }: InboxDeps): Promise<InboxEntry[]> {
   const tasks = await taskStore.list();
   const projects = await projectStore.list();
@@ -63,6 +77,7 @@ export async function listInbox({
       body: runBody(run),
       canContinue: !isCommand(task?.agent),
       ...(run.memoryUpdated && { memoryUpdated: true as const }),
+      ...(run.memoryUpdated && (await memoryChangeOf(memoryStore, run))),
       startedAt: run.startedAt,
       finishedAt: run.finishedAt,
     });

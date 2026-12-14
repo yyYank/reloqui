@@ -69,7 +69,9 @@ export function createApp({
 
   app.get("/health", (c) => c.json({ status: "ok" }));
 
-  app.get("/inbox", async (c) => c.json(await listInbox({ taskStore, runStore, suggestionStore, projectStore })));
+  app.get("/inbox", async (c) =>
+    c.json(await listInbox({ taskStore, runStore, suggestionStore, projectStore, memoryStore })),
+  );
 
   app.get("/schedules", async (c) => c.json(await listSchedules(taskStore, runStore)));
 

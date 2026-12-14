@@ -797,6 +797,28 @@ describe("app", () => {
     expect(entries.find((entry) => entry.id === plain.id)).not.toHaveProperty("memoryUpdated");
   });
 
+  // 記憶を置き換えた実行の Inbox の項目に、その実行による記憶の前後が付くこと、元に戻すと前後は外れ印だけ残ることを検証する
+  it("GET /api/inbox で記憶を置き換えた実行に記憶の前後が付く", async () => {
+    const memoryStore = new FileTaskMemoryStore(join(dir, "memory"));
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners, memoryStore });
+    const task = await taskStore.create({ title: "朝の棚卸し", prompt: "棚卸しして" });
+    await memoryStore.write(task.id, "古い記憶", { kind: "human" });
+    const run = await runStore.start(task.id);
+    await memoryStore.write(task.id, "新しい記憶", { kind: "run", runId: run.id });
+    await runStore.succeed(run.id, "見ました", new Date(), "done", true);
+    const entryOf = async () =>
+      ((await (await app.request("/api/inbox")).json()) as { id: string; memoryChange?: unknown }[]).find(
+        (entry) => entry.id === run.id,
+      );
+
+    expect((await entryOf())?.memoryChange).toEqual({ before: "古い記憶", after: "新しい記憶" });
+
+    await memoryStore.undo(task.id);
+
+    expect(await entryOf()).toMatchObject({ memoryUpdated: true });
+    expect(await entryOf()).not.toHaveProperty("memoryChange");
+  });
+
   // 提案をアーカイブすると Inbox から外れることを検証する
   it("POST /api/suggestions/:id/archive で提案を外す", async () => {
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });

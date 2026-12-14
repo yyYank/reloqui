@@ -47,6 +47,24 @@ describe("fromApi", () => {
     expect(item.memoryUpdated).toBe(true);
   });
 
+  // 実行による記憶の前後を、画面の項目に引き継ぐことを検証する
+  it("記憶の前後を引き継ぐ", () => {
+    const item = fromApi({
+      id: "run-3",
+      kind: "run",
+      title: "朝の棚卸し",
+      status: "done",
+      body: "見ました",
+      canContinue: true,
+      memoryUpdated: true,
+      memoryChange: { before: "古い記憶", after: "新しい記憶" },
+      startedAt: "2026-11-27T08:00:00.000Z",
+      finishedAt: "2026-11-27T08:02:00.000Z",
+    });
+
+    expect(item.memoryChange).toEqual({ before: "古い記憶", after: "新しい記憶" });
+  });
+
   // 提案の項目は「提案」の種類として変換することを検証する
   it("提案の項目を提案の種類にする", () => {
     const item = fromApi({

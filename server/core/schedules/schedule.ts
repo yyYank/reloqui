@@ -12,20 +12,24 @@ function isScheduledDay(repeat: Repeat, now: Date): boolean {
   return true;
 }
 
-// schedule は "HH:MM"（ローカル時刻）で、予定の日のその時刻以降に1回だけ実行する。
-// 予定の日に実行できなかった分は、翌日以降に持ち越さない
+// schedule（"HH:MM"、ローカル時刻）の今日の予定の時刻。今日が予定の日でなければ undefined
+export function scheduledTimeToday(schedule: string, now: Date, repeat: Repeat = { type: "daily" }): Date | undefined {
+  if (!isScheduledDay(repeat, now)) {
+    return undefined;
+  }
+  const [hours, minutes] = schedule.split(":").map(Number);
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes);
+}
+
+// 予定の日のその時刻以降に1回だけ実行する。予定の日に実行できなかった分は、翌日以降に持ち越さない
 export function isDue(
   schedule: string,
   lastRunAt: Date | undefined,
   now: Date,
   repeat: Repeat = { type: "daily" },
 ): boolean {
-  if (!isScheduledDay(repeat, now)) {
-    return false;
-  }
-  const [hours, minutes] = schedule.split(":").map(Number);
-  const scheduledAt = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes);
-  if (now < scheduledAt) {
+  const scheduledAt = scheduledTimeToday(schedule, now, repeat);
+  if (!scheduledAt || now < scheduledAt) {
     return false;
   }
   return lastRunAt === undefined || lastRunAt < scheduledAt;

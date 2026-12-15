@@ -48,6 +48,12 @@ function workFolders(project: Project, tasks: Task[], projects: Project[]): stri
   return [...new Set([...project.folders.map((folder) => folder.path), ...taskFolders])];
 }
 
+// 提案を作る codex を動かすフォルダ。codex は信頼されたフォルダ（git リポジトリ）でないと動かないので、
+// 動かせるフォルダがどこにもなければ undefined で、提案は作らない
+export function suggestionFolder(projects: Project[], tasks: Task[]): string | undefined {
+  return projects.flatMap((project) => workFolders(project, tasks, projects))[0];
+}
+
 // Project に属するタスクの、終わった実行（成功を含む）を新しい順に maxRecentRuns 件
 function projectRuns(project: Project, tasks: Task[], projects: Project[], runs: Run[]): RecentRun[] {
   return runs
@@ -85,8 +91,7 @@ export async function runSuggestions(deps: RunSuggestionsDeps, now: Date): Promi
 
   const tasks = await taskStore.list();
   const targets = projects.map((project) => ({ project, folders: workFolders(project, tasks, projects) }));
-  // codex は信頼されたフォルダ（git リポジトリ）でないと動かないので、動かせるフォルダがどこにもなければ作らない
-  const codexFolder = targets.flatMap((target) => target.folders)[0];
+  const codexFolder = suggestionFolder(projects, tasks);
   if (codexFolder === undefined) {
     return;
   }

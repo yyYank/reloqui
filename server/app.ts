@@ -4,7 +4,7 @@ import { continuationPrompt } from "./core/inbox/continuation";
 import { listHistory } from "./core/history/history";
 import { listInbox, runBody } from "./core/inbox/inbox";
 import { type JsonProjectStore, projectPath } from "./core/projects/projectStore";
-import { listProjects, parseNewProject, toProjectResponse } from "./core/projects/projects";
+import { deleteProject, listProjects, parseNewProject, toProjectResponse } from "./core/projects/projects";
 import type { JsonRunStore } from "./core/runs/runStore";
 import { type JsonSettingsStore, parseSettings } from "./core/settings/settingsStore";
 import type { JsonSuggestionStore } from "./core/suggestions/suggestionStore";
@@ -29,6 +29,7 @@ export type AppDeps = {
 const localHosts = ["localhost", "127.0.0.1"];
 const invalidScheduleMessage = "名前・指示文（コマンド）・時刻(HH:MM)・ランナー・作業フォルダを正しく指定してください";
 const missingFolderMessage = "作業フォルダが見つかりません";
+const unknownProjectMessage = "登録されていないプロジェクトです";
 const invalidProjectMessage = "名前とパスを指定してください";
 
 // 「進める」に添える追加の指示。空なら指示なし
@@ -68,13 +69,16 @@ export function createApp({
     return compiled.ok ? undefined : compiled.reason;
   };
 
+  const isUnknownProject = async (projectId: string | null | undefined): Promise<boolean> =>
+    typeof projectId === "string" && !(await projectStore.list()).some((project) => project.id === projectId);
+
   app.get("/health", (c) => c.json({ status: "ok" }));
 
   app.get("/inbox", async (c) =>
     c.json(await listInbox({ taskStore, runStore, suggestionStore, projectStore, memoryStore })),
   );
 
-  app.get("/schedules", async (c) => c.json(await listSchedules(taskStore, runStore)));
+  app.get("/schedules", async (c) => c.json(await listSchedules(taskStore, runStore, await projectStore.list())));
 
   app.post("/schedules", async (c) => {
     const input = parseNewSchedule(await c.req.json().catch(() => undefined));
@@ -83,6 +87,9 @@ export function createApp({
     }
     if (!(await isDirectory(input.cwd))) {
       return c.json({ error: missingFolderMessage }, 400);
+    }
+    if (await isUnknownProject(input.projectId)) {
+      return c.json({ error: unknownProjectMessage }, 400);
     }
     const error = await commandError(input);
     if (error) {
@@ -98,6 +105,9 @@ export function createApp({
     }
     if (!(await isDirectory(input.cwd))) {
       return c.json({ error: missingFolderMessage }, 400);
+    }
+    if (await isUnknownProject(input.projectId)) {
+      return c.json({ error: unknownProjectMessage }, 400);
     }
     const error = await commandError(input);
     if (error) {
@@ -237,9 +247,11 @@ export function createApp({
     return updated ? c.json(toProjectResponse(updated)) : c.json({ error: "not found" }, 404);
   });
 
-  // プロジェクトを消しても、定期実行はパスを持っているのでそのまま動く
+  // プロジェクトを消しても、定期実行は未分類として残り、パスを持っているのでそのまま動く
   app.delete("/projects/:id", async (c) =>
-    (await projectStore.delete(c.req.param("id"))) ? c.body(null, 204) : c.json({ error: "not found" }, 404),
+    (await deleteProject(projectStore, taskStore, c.req.param("id")))
+      ? c.body(null, 204)
+      : c.json({ error: "not found" }, 404),
   );
 
   app.get("/settings", async (c) => c.json(await settingsStore.get()));
@@ -266,6 +278,7 @@ export function createApp({
       prompt: suggestion.prompt,
       agent: "codex",
       cwd: projectPath(project),
+      projectId: project.id,
     });
     await suggestionStore.update(suggestion.id, { archivedAt: new Date().toISOString(), acceptedTaskId: task.id });
     const prompt = instruction ? `${task.prompt}\n\n追加の指示:\n${instruction}` : task.prompt;

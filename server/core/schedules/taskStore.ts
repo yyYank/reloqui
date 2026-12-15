@@ -18,6 +18,8 @@ export type Task = {
   cwd?: string;
   // agent が ollama のときだけ持つ。未指定なら既定値
   ollama?: OllamaSettings;
+  // 属する Project。null は未分類。項目がないのは、Project を持たせる前に登録したタスク
+  projectId?: string | null;
 };
 
 export type NewTask = Omit<Task, "id">;
@@ -69,6 +71,15 @@ export class JsonTaskStore {
     }
     await writeJson(this.filePath, rest);
     return true;
+  }
+
+  // 指定したタスクの属する Project を、まとめて 1 回の書き込みで変える
+  async assignProject(ids: string[], projectId: string | null): Promise<void> {
+    const tasks = await this.list();
+    await writeJson(
+      this.filePath,
+      tasks.map((task) => (ids.includes(task.id) ? { ...task, projectId } : task)),
+    );
   }
 
   async get(id: string): Promise<Task | undefined> {

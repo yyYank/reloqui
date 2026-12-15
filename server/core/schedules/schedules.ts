@@ -1,5 +1,7 @@
 import { stat } from "node:fs/promises";
 import { type Outcome, outcomeOf, stripStatusLine } from "../runs/outcome";
+import type { Project } from "../projects/projectStore";
+import { projectIdOf } from "../projects/taskProject";
 import type { JsonRunStore, Run } from "../runs/runStore";
 import { defaultOllamaSettings, parseOllamaSettings } from "./ollamaSettings";
 import type { Repeat } from "./schedule";
@@ -10,10 +12,15 @@ const agentNames: AgentName[] = ["claude", "codex", "ollama", "command"];
 export type ScheduleEntry = Task & {
   agent: AgentName;
   repeat: Repeat;
+  projectId: string | null;
   lastRun?: Pick<Run, "status" | "startedAt"> & { outcome?: Outcome; body?: string };
 };
 
-export async function listSchedules(taskStore: JsonTaskStore, runStore: JsonRunStore): Promise<ScheduleEntry[]> {
+export async function listSchedules(
+  taskStore: JsonTaskStore,
+  runStore: JsonRunStore,
+  projects: Project[],
+): Promise<ScheduleEntry[]> {
   const entries: ScheduleEntry[] = [];
   for (const task of await taskStore.list()) {
     if (!task.schedule) {
@@ -24,6 +31,7 @@ export async function listSchedules(taskStore: JsonTaskStore, runStore: JsonRunS
       ...task,
       agent: task.agent ?? "claude",
       repeat: task.repeat ?? { type: "daily" },
+      projectId: projectIdOf(task, projects),
       ...(task.agent === "ollama" && { ollama: task.ollama ?? defaultOllamaSettings }),
       ...(latest && { lastRun: toLastRun(latest) }),
     });
@@ -76,11 +84,15 @@ function parseRepeat(value: unknown): Repeat | undefined {
 }
 
 export function parseNewSchedule(body: unknown): NewTask | undefined {
-  const { title, prompt, schedule, agent, cwd, repeat } = (body ?? {}) as Record<string, unknown>;
+  const { title, prompt, schedule, agent, cwd, repeat, projectId } = (body ?? {}) as Record<string, unknown>;
   if (!isFilled(title) || !isFilled(prompt) || !isTime(schedule) || !isFilled(cwd)) {
     return undefined;
   }
   if (!agentNames.includes(agent as AgentName)) {
+    return undefined;
+  }
+  // 指定がなければ未分類。登録のある Project かどうかは、呼ぶ側が確かめる
+  if (projectId !== undefined && projectId !== null && !isFilled(projectId)) {
     return undefined;
   }
   const parsedRepeat = parseRepeat(repeat);
@@ -94,6 +106,7 @@ export function parseNewSchedule(body: unknown): NewTask | undefined {
     agent: agent as AgentName,
     cwd,
     repeat: parsedRepeat,
+    projectId: projectId ?? null,
   };
   if (agent !== "ollama") {
     return task;

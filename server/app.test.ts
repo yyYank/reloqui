@@ -168,6 +168,7 @@ describe("app", () => {
         agent: "codex",
         cwd: dir,
         repeat: { type: "daily" },
+        projectId: null,
         lastRun: {
           status: "succeeded",
           outcome: "needs-review",
@@ -320,7 +321,7 @@ describe("app", () => {
     });
 
     expect(res.status).toBe(200);
-    expect(await taskStore.get(task.id)).toEqual({ id: task.id, ...body, repeat: { type: "daily" } });
+    expect(await taskStore.get(task.id)).toEqual({ id: task.id, ...body, repeat: { type: "daily" }, projectId: null });
   });
 
   // 不正な入力や存在しない定期実行の更新は断ることを検証する
@@ -583,6 +584,164 @@ describe("app", () => {
     expect((await app.request(`/api/projects/${project.id}`, { method: "DELETE" })).status).toBe(204);
     expect(await projectStore.list()).toEqual([]);
     expect((await app.request(`/api/projects/${project.id}`, { method: "DELETE" })).status).toBe(404);
+  });
+
+  // 定期実行に属する Project を付けて登録でき、付けなければ未分類、登録のない Project は 400 で何も保存しないことを検証する
+  it("POST /api/schedules で属する Project を指定できる", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const project = await projectStore.create({ name: "認証基盤", folders: [] });
+    const post = (body: Record<string, unknown>) =>
+      app.request("/api/schedules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: "PR の確認",
+          prompt: "PR を確認して",
+          schedule: "09:00",
+          agent: "codex",
+          cwd: dir,
+          ...body,
+        }),
+      });
+
+    const inProject = await (await post({ projectId: project.id })).json();
+    const unclassified = await (await post({})).json();
+    expect((await post({ projectId: "missing" })).status).toBe(400);
+
+    const schedules = await (await app.request("/api/schedules")).json();
+    expect(schedules.map((s: { id: string; projectId: unknown }) => [s.id, s.projectId])).toEqual([
+      [inProject.id, project.id],
+      [unclassified.id, null],
+    ]);
+  });
+
+  // PUT で属する Project を変えられ、登録のない Project は 400 で何も変えないことを検証する
+  it("PUT /api/schedules/:id で属する Project を変える", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const project = await projectStore.create({ name: "採用", folders: [] });
+    const task = await taskStore.create({
+      title: "slack確認",
+      prompt: "確認して",
+      schedule: "09:00",
+      agent: "codex",
+      cwd: dir,
+      projectId: null,
+    });
+    const put = (projectId: string) =>
+      app.request(`/api/schedules/${task.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: "slack確認",
+          prompt: "確認して",
+          schedule: "09:00",
+          agent: "codex",
+          cwd: dir,
+          projectId,
+        }),
+      });
+
+    expect((await put("missing")).status).toBe(400);
+    expect((await taskStore.get(task.id))?.projectId).toBeNull();
+    expect((await put(project.id)).status).toBe(200);
+    expect((await taskStore.get(task.id))?.projectId).toBe(project.id);
+  });
+
+  // Project を持たせる前に登録したタスクは、作業フォルダが Project のフォルダと同じならその Project に属するものとして返し、未分類として保存したものは未分類のまま返すことを検証する
+  it("GET /api/schedules は古いタスクの Project を作業フォルダから決める", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const project = await projectStore.create({ name: "xxx 開発", folders: [{ name: "apps", path: dir }] });
+    const legacy = await taskStore.create({ title: "古い", prompt: "p", schedule: "09:00", cwd: dir });
+    const elsewhere = await taskStore.create({ title: "別の場所", prompt: "p", schedule: "09:00", cwd: "/elsewhere" });
+    const unclassified = await taskStore.create({
+      title: "未分類",
+      prompt: "p",
+      schedule: "09:00",
+      cwd: dir,
+      projectId: null,
+    });
+
+    const schedules = await (await app.request("/api/schedules")).json();
+
+    expect(schedules.map((s: { id: string; projectId: unknown }) => [s.id, s.projectId])).toEqual([
+      [legacy.id, project.id],
+      [elsewhere.id, null],
+      [unclassified.id, null],
+    ]);
+  });
+
+  // Project の一覧の定期実行の数は、作業フォルダではなく属する Project で数えることを検証する
+  it("GET /api/projects の定期実行の数を属する Project で数える", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const project = await projectStore.create({ name: "reloqui", folders: [{ name: "reloqui", path: dir }] });
+    await taskStore.create({
+      title: "別の場所",
+      prompt: "p",
+      schedule: "09:00",
+      cwd: "/elsewhere",
+      projectId: project.id,
+    });
+    await taskStore.create({
+      title: "別の場所2",
+      prompt: "p",
+      schedule: "09:00",
+      cwd: "/elsewhere2",
+      projectId: project.id,
+    });
+    await taskStore.create({ title: "未分類", prompt: "p", schedule: "09:00", cwd: dir, projectId: null });
+
+    expect(await (await app.request("/api/projects")).json()).toEqual([
+      { id: project.id, name: "reloqui", path: dir, scheduleCount: 2 },
+    ]);
+  });
+
+  // Project を削除すると、属していたタスク（古いタスクも含む）は消えずに未分類になり、過去の実行結果も残ることを検証する
+  it("DELETE /api/projects/:id で属していたタスクを未分類に戻す", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const project = await projectStore.create({ name: "reloqui", folders: [{ name: "reloqui", path: dir }] });
+    const other = await projectStore.create({ name: "採用", folders: [] });
+    const assigned = await taskStore.create({
+      title: "所属",
+      prompt: "p",
+      schedule: "09:00",
+      cwd: "/x",
+      projectId: project.id,
+    });
+    const legacy = await taskStore.create({ title: "古い", prompt: "p", schedule: "09:00", cwd: dir });
+    const others = await taskStore.create({
+      title: "別",
+      prompt: "p",
+      schedule: "09:00",
+      cwd: dir,
+      projectId: other.id,
+    });
+    const run = await runStore.start(assigned.id);
+    await runStore.succeed(run.id, "ok");
+
+    expect((await app.request(`/api/projects/${project.id}`, { method: "DELETE" })).status).toBe(204);
+
+    expect((await taskStore.get(assigned.id))?.projectId).toBeNull();
+    expect((await taskStore.get(legacy.id))?.projectId).toBeNull();
+    expect((await taskStore.get(others.id))?.projectId).toBe(other.id);
+    expect(await runStore.get(run.id)).toMatchObject({ taskId: assigned.id, status: "succeeded" });
+  });
+
+  // 提案の「進める」で作る一回きりのタスクは、提案と同じ Project に属することを検証する
+  it("POST /api/suggestions/:id/accept で作るタスクは提案の Project に属する", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const project = await projectStore.create({ name: "reloqui", folders: [{ name: "reloqui", path: dir }] });
+    const [suggestion] = await suggestionStore.addMany(
+      [{ projectId: project.id, title: "PR #12 をレビュー", reason: "止まっている", prompt: "PR #12 をレビューして" }],
+      "run-0",
+    );
+
+    expect((await app.request(`/api/suggestions/${suggestion.id}/accept`, { method: "POST" })).status).toBe(202);
+
+    const accepted = await suggestionStore.get(suggestion.id);
+    expect((await taskStore.get(accepted?.acceptedTaskId ?? ""))?.projectId).toBe(project.id);
+    await vi.waitFor(async () => {
+      expect(await runStore.latestByTask(accepted?.acceptedTaskId ?? "")).toMatchObject({ status: "succeeded" });
+    });
   });
 
   // 設定を読み出して更新でき、正しくない時刻は 400 になることを検証する

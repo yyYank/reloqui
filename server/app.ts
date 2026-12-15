@@ -281,6 +281,17 @@ export function createApp({
     return c.json({ selectedProject });
   });
 
+  app.get("/settings/visualize", async (c) => c.json({ visualize: (await settingsStore.get()).visualize ?? false }));
+
+  app.put("/settings/visualize", async (c) => {
+    const { visualize } = ((await c.req.json().catch(() => undefined)) ?? {}) as Record<string, unknown>;
+    if (typeof visualize !== "boolean") {
+      return c.json({ error: "Visualize のオン・オフを指定してください" }, 400);
+    }
+    await settingsStore.save({ ...(await settingsStore.get()), visualize });
+    return c.json({ visualize });
+  });
+
   app.put("/settings", async (c) => {
     const settings = parseSettings(await c.req.json().catch(() => undefined), await settingsStore.get());
     if (!settings) {

@@ -15,7 +15,7 @@ import {
   User,
   WandSparkles,
 } from "lucide-react";
-import { type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./App.css";
 import { isActiveFailure } from "./failure/failures";
 import { HistoryPage } from "./history/HistoryPage";
@@ -32,6 +32,11 @@ import { parseRoute, type Route } from "./route";
 import { projectLabel } from "./schedules/folderChoice";
 import { SchedulesPage } from "./schedules/SchedulesPage";
 import { SettingsPage } from "./settings/SettingsPage";
+import { ActivityPanel } from "./visualize/ActivityPanel";
+import { useActivity } from "./visualize/useActivity";
+import { useVisualize } from "./visualize/useVisualize";
+import { VisualizeToggle } from "./visualize/VisualizeToggle";
+import "./visualize/visualize.css";
 
 const navItems: { route: Route; label: string; icon: LucideIcon }[] = [
   { route: "inbox", label: "Inbox", icon: InboxIcon },
@@ -192,6 +197,9 @@ export function App() {
   const { items, reload } = useInbox(route);
   const { projects, selectedProject, select } = useSelectedProject(route);
   const failureCount = useFailureCount(route);
+  const { visualize, toggle } = useVisualize();
+  const visualizing = visualize && route === "inbox";
+  const activity = useActivity(visualizing);
   const reviewCount = needsReviewCount(items ?? [], selectedProject);
   const visibleItems = items?.filter((item) => matchesProject(item.projectId, selectedProject));
   // 「すべて」で見ているときは、各行に Project の名前を出す
@@ -199,7 +207,7 @@ export function App() {
     selectedProject === ALL_PROJECTS ? projectLabel(item.projectId, projects) : undefined;
 
   return (
-    <div className="app">
+    <div className={`app ${visualizing ? "visualizing" : ""}`}>
       <header className="app-header">
         <div className="logo">
           <span className="logo-mark" aria-hidden="true" />
@@ -237,7 +245,15 @@ export function App() {
         <NavLink to="settings" current={route} label="Settings" icon={Settings} />
       </nav>
 
-      {route === "inbox" && <InboxPage items={visibleItems} reload={reload} projectLabelOf={rowProjectLabel} />}
+      {visualizing && <ActivityPanel activity={activity} selectedProject={selectedProject} projects={projects} />}
+      {route === "inbox" && (
+        <InboxPage
+          items={visibleItems}
+          reload={reload}
+          projectLabelOf={rowProjectLabel}
+          visualizeToggle={<VisualizeToggle on={visualize} onToggle={toggle} />}
+        />
+      )}
       {route === "schedules" && <SchedulesPage selectedProject={selectedProject} />}
       {route === "history" && <HistoryPage selectedProject={selectedProject} projects={projects} />}
       {route === "failure" && (
@@ -259,10 +275,13 @@ function InboxPage({
   items,
   reload,
   projectLabelOf,
+  visualizeToggle,
 }: {
   items: InboxItem[] | undefined;
   reload: () => Promise<void>;
   projectLabelOf: (item: InboxItem) => string | undefined;
+  // 見出しの横に置く、進行中の様子の切り替え
+  visualizeToggle: ReactNode;
 }) {
   const [selectedId, setSelectedId] = useState<string>();
   const [menu, setMenu] = useState<{ item: InboxItem; at: Point }>();
@@ -301,9 +320,12 @@ function InboxPage({
   return (
     <>
       <section className="inbox-list panel">
-        <h1>
-          Inbox <span className="count">{items?.length ?? 0}</span>
-        </h1>
+        <div className="inbox-head">
+          <h1>
+            Inbox <span className="count">{items?.length ?? 0}</span>
+          </h1>
+          {visualizeToggle}
+        </div>
         {items?.length === 0 && <p className="muted empty">まだ届いたものはありません。</p>}
         {error && <p className="form-error">{error}</p>}
         <ul>

@@ -9,6 +9,8 @@ export type Settings = {
   commands: { allowed: string[] };
   // 切り替えで選んだ Project。"all"（すべて）・"unclassified"（未分類）・Project の ID。未保存なら「すべて」
   selectedProject?: string;
+  // Inbox に進行中の様子を出すかどうか。未保存ならオフ
+  visualize?: boolean;
 };
 
 export const defaultSettings: Settings = {
@@ -58,7 +60,8 @@ export function parseSettings(body: unknown, current: Settings): Settings | unde
   return {
     suggestions: { enabled: suggestions.enabled, times: [...new Set(times)].sort() },
     commands: { allowed },
-    // 選んでいる Project は Settings 画面では変えないので、今の値を保つ
+    // 選んでいる Project と Visualize の切り替えは Settings 画面では変えないので、今の値を保つ
     ...(current.selectedProject !== undefined && { selectedProject: current.selectedProject }),
+    ...(current.visualize !== undefined && { visualize: current.visualize }),
   };
 }

@@ -1,0 +1,170 @@
+/* ===== Visualize ===== */
+.inbox-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.visualize-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  color: var(--text-muted);
+  font-size: 15px;
+}
+
+.visualize-toggle-track {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: #c9c8d8;
+}
+
+.visualize-toggle-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+
+.visualize-toggle[aria-checked="true"] {
+  color: var(--accent);
+}
+
+.visualize-toggle[aria-checked="true"] .visualize-toggle-track {
+  background: var(--accent);
+}
+
+.visualize-toggle[aria-checked="true"] .visualize-toggle-track::after {
+  transform: translateX(16px);
+}
+
+/* 進行中の様子は、一覧と詳細の上に横いっぱいに置く */
+.app.visualizing {
+  grid-template-rows: auto auto minmax(280px, 1fr);
+}
+
+.app.visualizing .sidebar {
+  grid-row: 2 / -1;
+}
+
+.activity-panel {
+  grid-column: 2 / -1;
+  padding: 16px;
+}
+
+.activity-panel h2 {
+  margin-bottom: 10px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.activity-panel .muted {
+  font-size: 15px;
+}
+
+.running-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+}
+
+.activity-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.activity-card.running {
+  border-color: var(--accent);
+}
+
+.activity-card-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.activity-card strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-project {
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+
+.elapsed-ring {
+  flex: none;
+  width: 34px;
+  height: 34px;
+}
+
+.elapsed-ring circle {
+  fill: none;
+  stroke-width: 4;
+}
+
+.elapsed-ring .track {
+  stroke: var(--accent-soft);
+}
+
+.elapsed-ring .arc {
+  stroke: var(--accent);
+  transform: rotate(-90deg);
+  transform-origin: 18px 18px;
+}
+
+.elapsed-ring .orbit {
+  transform-origin: 18px 18px;
+  animation: activity-spin 1.8s linear infinite;
+}
+
+.elapsed-ring .orbit circle {
+  fill: var(--accent);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+
+@keyframes activity-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 「視差効果を減らす」を選んでいる人には動きを止め、文字と色だけで伝える */
+@media (prefers-reduced-motion: reduce) {
+  .elapsed-ring .orbit {
+    animation: none;
+  }
+
+  .visualize-toggle-track::after {
+    transition: none;
+  }
+}

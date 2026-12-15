@@ -911,6 +911,28 @@ describe("app", () => {
     expect((await settingsStore.get()).selectedProject).toBe("unclassified");
   });
 
+  // Visualize の切り替えは、一度も選んでいなければオフで、選んだ状態がサーバーに保存され、Settings 画面の保存でも消えないことを検証する
+  it("GET・PUT /api/settings/visualize で切り替えの状態を保存する", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const put = (path: string, body: unknown) =>
+      app.request(path, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const get = async () => (await app.request("/api/settings/visualize")).json();
+
+    expect(await get()).toEqual({ visualize: false });
+    expect((await put("/api/settings/visualize", { visualize: true })).status).toBe(200);
+    expect(await get()).toEqual({ visualize: true });
+    expect((await put("/api/settings", { suggestions: { enabled: false, times: ["09:00"] } })).status).toBe(200);
+    expect((await put("/api/settings/selected-project", { selectedProject: "unclassified" })).status).toBe(200);
+    expect(await get()).toEqual({ visualize: true });
+    expect((await put("/api/settings/visualize", { visualize: "on" })).status).toBe(400);
+    expect((await put("/api/settings/visualize", {})).status).toBe(400);
+    expect((await new JsonSettingsStore(join(dir, "settings.json")).get()).visualize).toBe(true);
+  });
+
   // Inbox の各項目に属する Project が付き、実行結果はタスクの Project、削除されたタスクと提案を作った実行は未分類、提案はその Project（削除済みなら未分類）になることを検証する
   it("GET /api/inbox の各項目に属する Project が付く", async () => {
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });

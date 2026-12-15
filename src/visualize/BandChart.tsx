@@ -33,8 +33,10 @@ export function BandChart({
         <div className="band-rows">
           {rows.map((row) => {
             const project = projectLabelOf(row.projectId);
+            // 動いている仕事の行は、題を強調する
+            const isRunning = row.bars.some((bar) => bar.state === "running");
             return (
-              <div key={row.taskId} className="band-row">
+              <div key={row.taskId} className={`band-row ${isRunning ? "on" : ""}`.trimEnd()}>
                 <span className="band-label" title={row.title}>
                   <span className="band-title">{row.title}</span>
                   {project && <span className="band-project">{project}</span>}

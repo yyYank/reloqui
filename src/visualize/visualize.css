@@ -365,8 +365,10 @@
   }
 }
 
+/* 現在の線の丸が、帯の上端で切れないようにする */
 .band-rows {
   position: relative;
+  padding-top: 5px;
 }
 
 .band-row {
@@ -375,6 +377,11 @@
   align-items: center;
   height: 26px;
   font-size: 13px;
+}
+
+.band-row.on .band-title {
+  color: var(--accent);
+  font-weight: 700;
 }
 
 .band-label {
@@ -429,6 +436,19 @@
   background: var(--accent);
 }
 
+/* 実行中の棒には光を流し、いま伸びていることを伝える */
+.band-bar.running {
+  background-image: linear-gradient(90deg, transparent 0 40%, rgba(255, 255, 255, 0.55) 50%, transparent 60% 100%);
+  background-size: 60px 100%;
+  animation: band-shimmer 1s linear infinite;
+}
+
+@keyframes band-shimmer {
+  to {
+    background-position: 60px 0;
+  }
+}
+
 .band-bar.done,
 .band-swatch.done {
   background: var(--done-text);
@@ -468,6 +488,17 @@
   background: var(--accent);
 }
 
+.band-now::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
 .band-axis {
   position: relative;
   height: 18px;
@@ -486,6 +517,7 @@
 @media (prefers-reduced-motion: reduce) {
   .elapsed-ring .orbit,
   .flow-pipe.flowing,
+  .band-bar.running,
   .running-indicator-mark.spinning {
     animation: none;
   }

@@ -49,4 +49,20 @@ describe("BandChart", () => {
     expect(legend).toContain("予定");
     expect(legend).toContain("順番待ち");
   });
+
+  // 実行中の棒がある行だけ、どの仕事が動いているかが分かるように強調し、その棒に光を流す印が付くことを検証する
+  it("実行中の行を強調する", () => {
+    const running = { ...failed, id: "r2", taskId: "b", title: "同期", agent: "codex" };
+    const html = renderToStaticMarkup(
+      <BandChart
+        activity={{ planned: [], queued: [], running: [running], today: [failed] }}
+        now={now}
+        projectLabelOf={() => undefined}
+      />,
+    );
+
+    expect(html.match(/class="band-row on"/g)).toHaveLength(1);
+    expect(html).toMatch(/class="band-row on"><span class="band-label" title="同期"/);
+    expect(html.match(/class="band-bar running"/g)).toHaveLength(1);
+  });
 });

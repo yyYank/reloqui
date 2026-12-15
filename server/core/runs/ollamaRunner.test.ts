@@ -203,6 +203,23 @@ describe("createOllamaRunner", () => {
       expect(inputs[1]).not.toContain("\\u30e9");
     });
 
+    // Slack が ok: false を返したら、codex を動かさずに error の中身つきで失敗させることを検証する
+    it("Slack が ok: false を返したら codex を動かさずに失敗させる", async () => {
+      const calls: string[] = [];
+      const runner = createOllamaRunner(
+        dataDir,
+        async (command) => {
+          calls.push(command);
+          return { stdout: command === "slack" ? '{"ok":false,"error":"not_in_channel"}' : "RELOQUI_STATUS: done" };
+        },
+        ollamaWith("gpt-oss:20b"),
+        allowed,
+      );
+
+      await expect(runner.run("要約して", { cwd: "/work" }, task)).rejects.toThrow("not_in_channel");
+      expect(calls).toEqual(["slack"]);
+    });
+
     // 許可リストにないコマンドは、実行するときにも拒否し、何も動かさないことを検証する
     it("許可リストにないコマンドは拒否し、何も動かさない", async () => {
       const calls: string[] = [];

@@ -33,6 +33,13 @@ describe("formatReadFirst", () => {
     expect(formatReadFirst(stdout)).toBe(stdout);
   });
 
+  // Slack の JSON で ok が false のときは、error の中身を添えて失敗させることを検証する
+  it("ok が false の JSON は Slack のエラーとして失敗させる", () => {
+    const stdout = '{"ok":false,"error":"channel_not_found"}';
+
+    expect(() => formatReadFirst(stdout)).toThrow("Slack のエラー：channel_not_found");
+  });
+
   describe("Slack の会話", () => {
     // 2026-12-15 09:25 と 09:30（日本時間）。Slack は新しい順に返す
     const history = (messages: object[]) => JSON.stringify({ ok: true, messages, has_more: false });

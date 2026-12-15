@@ -8,6 +8,10 @@ export function formatReadFirst(stdout: string): string {
   } catch {
     return stdout;
   }
+  // Slack は失敗しても終了コード 0 で ok: false を返す。そのまま渡すとモデルが失敗に気づかないので、ここで失敗にする
+  if (isSlackError(value)) {
+    throw new Error(`Slack のエラー：${value.error}`);
+  }
   if (isSlackHistory(value)) {
     return formatSlackHistory(value.messages);
   }
@@ -15,6 +19,10 @@ export function formatReadFirst(stdout: string): string {
 }
 
 type SlackMessage = { ts?: string; user?: string; bot_id?: string; text?: string; files?: { name?: string }[] };
+
+function isSlackError(value: unknown): value is { ok: false; error?: string } {
+  return typeof value === "object" && value !== null && (value as { ok?: unknown }).ok === false;
+}
 
 // Slack の会話（conversations.history）かどうかは、出力の形（messages の並び）で見分ける
 function isSlackHistory(value: unknown): value is { messages: SlackMessage[] } {

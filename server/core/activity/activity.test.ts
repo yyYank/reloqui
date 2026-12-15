@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { JsonProjectStore } from "../projects/projectStore";
 import { JsonRunStore } from "../runs/runStore";
 import { JsonTaskStore } from "../schedules/taskStore";
+import { JsonSettingsStore } from "../settings/settingsStore";
 import { SUGGEST_TASK_ID } from "../suggestions/suggestionStore";
 import { getActivity } from "./activity";
 
@@ -13,15 +14,17 @@ describe("getActivity", () => {
   let taskStore: JsonTaskStore;
   let runStore: JsonRunStore;
   let projectStore: JsonProjectStore;
+  let settingsStore: JsonSettingsStore;
   const now = new Date(2026, 10, 27, 12, 0);
   const at = (hours: number, minutes = 0, day = 27) => new Date(2026, 10, day, hours, minutes);
-  const activity = () => getActivity({ taskStore, runStore, projectStore }, now);
+  const activity = (when = now) => getActivity({ taskStore, runStore, projectStore, settingsStore }, when);
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), "reloqui-"));
     taskStore = new JsonTaskStore(join(dir, "tasks.json"));
     runStore = new JsonRunStore(join(dir, "runs.json"));
     projectStore = new JsonProjectStore(join(dir, "projects.json"));
+    settingsStore = new JsonSettingsStore(join(dir, "settings.json"));
   });
 
   afterEach(async () => {
@@ -41,11 +44,11 @@ describe("getActivity", () => {
       startedAt: at(11).toISOString(),
     };
 
-    expect(await activity()).toEqual({ running: [{ ...common, agent: "codex" }], today: [], timeoutMinutes: 30 });
+    expect(await activity()).toMatchObject({ running: [{ ...common, agent: "codex" }], today: [], timeoutMinutes: 30 });
 
     await runStore.succeed(run.id, "終わりました\nRELOQUI_STATUS: done", at(11, 5), "done");
 
-    expect(await activity()).toEqual({
+    expect(await activity()).toMatchObject({
       running: [],
       today: [{ ...common, state: "done", finishedAt: at(11, 5).toISOString() }],
       timeoutMinutes: 30,
@@ -104,5 +107,105 @@ describe("getActivity", () => {
 
     expect(result.today).toHaveLength(2);
     expect(JSON.stringify(result)).not.toContain("ひみつ");
+  });
+
+  // 予定の時刻の前は planned、時刻が来てまだ始まっていなければ queued、始まると running だけに入ることを検証する
+  it("定期実行は planned から queued、running へ移る", async () => {
+    const project = await projectStore.create({ name: "認証基盤", folders: [] });
+    const task = await taskStore.create({
+      title: "PR の確認",
+      prompt: "p",
+      schedule: "12:00",
+      agent: "codex",
+      projectId: project.id,
+    });
+    const entry = { taskId: task.id, title: "PR の確認", projectId: project.id, scheduledAt: at(12).toISOString() };
+
+    expect(await activity(at(11, 59))).toMatchObject({ planned: [entry], queued: [], running: [] });
+    expect(await activity(at(12, 0))).toMatchObject({ planned: [], queued: [entry], running: [] });
+
+    const run = await runStore.start(task.id, at(12, 5));
+    expect(await activity(at(12, 6))).toMatchObject({ planned: [], queued: [], running: [{ id: run.id }] });
+
+    // 今日の分をもう動かしたので、どちらにも入らない
+    await runStore.succeed(run.id, "ok", at(12, 7), "done");
+    expect(await activity(at(12, 8))).toMatchObject({ planned: [], queued: [], running: [] });
+  });
+
+  // 今日が予定の日でない定期実行と、定期実行でないタスクは、どちらにも入らないことを検証する
+  it("今日動かないものは planned にも queued にも入らない", async () => {
+    // 2026-11-27 は金曜日
+    const monday = { type: "weekly", weekday: 1 } as const;
+    await taskStore.create({ title: "月曜（前）", prompt: "p", schedule: "09:00", repeat: monday });
+    await taskStore.create({ title: "月曜（後）", prompt: "p", schedule: "15:00", repeat: monday });
+    await taskStore.create({ title: "毎月", prompt: "p", schedule: "15:00", repeat: { type: "monthly", day: 1 } });
+    await taskStore.create({ title: "手動", prompt: "p" });
+
+    expect(await activity()).toMatchObject({ planned: [], queued: [] });
+  });
+
+  // 予定の時刻より前に手動で動かしても、時刻が来ればもう一度動くので、planned に残ることを検証する
+  it("予定の時刻より前に手動で動かしても planned に残る", async () => {
+    const task = await taskStore.create({ title: "棚卸し", prompt: "p", schedule: "15:00" });
+    const run = await runStore.start(task.id, at(10));
+    await runStore.succeed(run.id, "ok", at(10, 5), "done");
+
+    expect((await activity()).planned.map((entry) => entry.taskId)).toEqual([task.id]);
+  });
+
+  // 動かせなかった分は翌日に持ち越さず、日付が変わると queued から消えて次の予定になることを検証する
+  it("日付が変わると queued から消える", async () => {
+    await taskStore.create({ title: "棚卸し", prompt: "p", schedule: "11:00" });
+
+    expect((await activity(at(23, 59))).queued).toHaveLength(1);
+    expect(await activity(at(0, 0, 28))).toMatchObject({
+      queued: [],
+      planned: [{ scheduledAt: at(11, 0, 28).toISOString() }],
+    });
+  });
+
+  // planned は予定の時刻の早い順、queued は巡回が動かす順（登録した順）に並ぶことを検証する
+  it("planned は時刻の順、queued は巡回が動かす順に並ぶ", async () => {
+    await taskStore.create({ title: "16時", prompt: "p", schedule: "16:00" });
+    await taskStore.create({ title: "11時", prompt: "p", schedule: "11:00" });
+    await taskStore.create({ title: "15時", prompt: "p", schedule: "15:00" });
+    await taskStore.create({ title: "10時", prompt: "p", schedule: "10:00" });
+
+    const { planned, queued } = await activity();
+
+    expect(planned.map((entry) => entry.title)).toEqual(["15時", "16時"]);
+    expect(queued.map((entry) => entry.title)).toEqual(["11時", "10時"]);
+  });
+
+  // 提案を作る実行の予定も入り、時刻が来た分は定期実行の後ろに 1 件だけ並ぶ。提案がオフなら入らないことを検証する
+  it("次の一手の提案の予定も入り、オフなら入らない", async () => {
+    await projectStore.create({ name: "認証基盤", folders: [{ name: "", path: dir }] });
+    await taskStore.create({ title: "10時", prompt: "p", schedule: "10:00" });
+    const settings = await settingsStore.get();
+    const times = ["09:00", "11:00", "18:00"];
+    await settingsStore.save({ ...settings, suggestions: { enabled: true, times } });
+
+    const on = await activity();
+    expect(on.planned).toEqual([
+      { taskId: SUGGEST_TASK_ID, title: "次の一手の提案", projectId: null, scheduledAt: at(18).toISOString() },
+    ]);
+    // 1 回の実行で、過ぎた時刻の分はすべて済むので、いちばん早い時刻で 1 件にする
+    expect(on.queued.map(({ title, scheduledAt }) => [title, scheduledAt])).toEqual([
+      ["10時", at(10).toISOString()],
+      ["次の一手の提案", at(9).toISOString()],
+    ]);
+
+    await runStore.start(SUGGEST_TASK_ID, at(11, 1));
+    expect((await activity()).queued.map((entry) => entry.title)).toEqual(["10時"]);
+
+    await settingsStore.save({ ...settings, suggestions: { enabled: false, times } });
+    expect((await activity()).planned).toEqual([]);
+  });
+
+  // 動かせるフォルダがないと提案は作られないので、提案の予定を出さないことを検証する
+  it("動かせるフォルダがなければ提案の予定を出さない", async () => {
+    await projectStore.create({ name: "採用", folders: [] });
+
+    expect(await activity()).toMatchObject({ planned: [], queued: [] });
   });
 });

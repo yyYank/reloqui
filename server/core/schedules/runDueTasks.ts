@@ -1,3 +1,4 @@
+import type { LiveOutput } from "../runs/liveOutput";
 import type { JsonRunStore } from "../runs/runStore";
 import { type Runner, runTask } from "../runs/runTask";
 import type { TaskMemoryStore } from "./taskMemory";
@@ -9,6 +10,7 @@ export type RunDueTasksDeps = {
   runStore: JsonRunStore;
   runners: Record<AgentName, Runner>;
   memoryStore?: TaskMemoryStore;
+  liveOutput?: LiveOutput;
 };
 
 // 時刻が来たかどうかは巡回を始めた時刻（now）で決める。前の実行を待つあいだに時間が過ぎるので、開始時刻は始めるときの時計で残す
@@ -26,7 +28,12 @@ export async function runDueTasks(
     if (isDue(task.schedule, lastRunAt, now, task.repeat)) {
       await runTask(
         task,
-        { runStore: deps.runStore, runner: deps.runners[task.agent ?? "claude"], memoryStore: deps.memoryStore },
+        {
+          runStore: deps.runStore,
+          runner: deps.runners[task.agent ?? "claude"],
+          memoryStore: deps.memoryStore,
+          liveOutput: deps.liveOutput,
+        },
         clock(),
         scheduledTimeToday(task.schedule, now, task.repeat),
       );

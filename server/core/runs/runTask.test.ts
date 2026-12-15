@@ -2,6 +2,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { ExecOptions } from "./exec";
+import { LiveOutput } from "./liveOutput";
 import { withStatusInstruction } from "./outcome";
 import { JsonRunStore } from "./runStore";
 import { createAgentRunner, runTask } from "./runTask";
@@ -42,6 +44,34 @@ describe("runTask", () => {
       output: "棚卸し結果",
       outcome: "needs-review",
     });
+  });
+
+  // 実行中は途中の出力をその実行のものとしてメモリに持ち、成功しても失敗しても、終わると消し、記録には残さないことを検証する
+  it.each([
+    ["成功", false],
+    ["失敗", true],
+  ])("途中の出力を実行中だけ持つ（%s）", async (_name, fails) => {
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const liveOutput = new LiveOutput();
+    let during: string | undefined;
+    const agent = async (_prompt: string, options: ExecOptions) => {
+      options.onOutput?.("PR を読んでいます\n");
+      const [running] = await runStore.list();
+      during = liveOutput.last(running.id)?.line;
+      if (fails) {
+        throw new Error("CLIが異常終了した");
+      }
+      return "結果";
+    };
+
+    const run = await runTask(
+      { id: "task-1", title: "朝の棚卸し", prompt: "p" },
+      { runStore, runner: createAgentRunner({ ask: agent }), liveOutput, logError: () => {} },
+    );
+
+    expect(during).toBe("PR を読んでいます");
+    expect(liveOutput.last(run.id)).toBeUndefined();
+    expect(JSON.stringify(await runStore.list())).not.toContain("PR を読んでいます");
   });
 
   // エージェントが失敗すると実行がfailedになり、エラー内容が残ることを検証する

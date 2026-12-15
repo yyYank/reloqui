@@ -6,6 +6,7 @@ import { listHistory } from "./core/history/history";
 import { listInbox, runBody } from "./core/inbox/inbox";
 import { type JsonProjectStore, projectPath } from "./core/projects/projectStore";
 import { deleteProject, listProjects, parseNewProject } from "./core/projects/projects";
+import type { LiveOutput } from "./core/runs/liveOutput";
 import type { JsonRunStore } from "./core/runs/runStore";
 import { type JsonSettingsStore, parseSettings } from "./core/settings/settingsStore";
 import { isSelectableProject, resolveSelectedProject } from "./core/settings/selectedProject";
@@ -26,6 +27,8 @@ export type AppDeps = {
   runners: Record<AgentName, Runner>;
   // 省略すると記憶を添えない
   memoryStore?: TaskMemoryStore;
+  // 省略すると途中の出力を返さない
+  liveOutput?: LiveOutput;
 };
 
 const localHosts = ["localhost", "127.0.0.1"];
@@ -53,6 +56,7 @@ export function createApp({
   suggestionStore,
   runners,
   memoryStore,
+  liveOutput,
 }: AppDeps) {
   const app = new Hono().basePath("/api");
 
@@ -135,7 +139,7 @@ export function createApp({
     if (!task) {
       return c.json({ error: "not found" }, 404);
     }
-    runTask(task, { runStore, runner: runners[task.agent ?? "claude"], memoryStore }).catch((error) => {
+    runTask(task, { runStore, runner: runners[task.agent ?? "claude"], memoryStore, liveOutput }).catch((error) => {
       console.error("run now failed", error);
     });
     return c.body(null, 202);
@@ -221,16 +225,20 @@ export function createApp({
       return c.json({ error: "コマンドの実行は続きを頼めません" }, 400);
     }
     const prompt = continuationPrompt(task.prompt, runBody(previous), await readInstruction(c.req));
-    runTask({ ...task, prompt }, { runStore, runner: runners[task.agent ?? "claude"], memoryStore }).catch((error) => {
-      console.error("continue failed", error);
-    });
+    runTask({ ...task, prompt }, { runStore, runner: runners[task.agent ?? "claude"], memoryStore, liveOutput }).catch(
+      (error) => {
+        console.error("continue failed", error);
+      },
+    );
     return c.body(null, 202);
   });
 
   app.get("/history", async (c) => c.json(await listHistory(taskStore, runStore, projectStore)));
 
   // 進行中の様子。画面が数秒ごとに取り直す
-  app.get("/activity", async (c) => c.json(await getActivity({ taskStore, runStore, projectStore, settingsStore })));
+  app.get("/activity", async (c) =>
+    c.json(await getActivity({ taskStore, runStore, projectStore, settingsStore, liveOutput })),
+  );
 
   app.get("/projects", async (c) => c.json(await listProjects(projectStore, taskStore)));
 
@@ -323,7 +331,7 @@ export function createApp({
     });
     await suggestionStore.update(suggestion.id, { archivedAt: new Date().toISOString(), acceptedTaskId: task.id });
     const prompt = instruction ? `${task.prompt}\n\n追加の指示:\n${instruction}` : task.prompt;
-    runTask({ ...task, prompt }, { runStore, runner: runners.codex, memoryStore }).catch((error) => {
+    runTask({ ...task, prompt }, { runStore, runner: runners.codex, memoryStore, liveOutput }).catch((error) => {
       console.error("accept suggestion failed", error);
     });
     return c.body(null, 202);

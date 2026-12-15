@@ -55,4 +55,20 @@ describe("createInterpreter", () => {
     );
     expect(calls).toEqual([]);
   });
+
+  // 実行中の画面に出せるように、動かすコマンドを何番目かを付けて知らせ、コマンド自体の出力は混ぜないことを検証する
+  it("動かしているコマンドを onOutput に知らせる", async () => {
+    const received: string[] = [];
+    const interpreter = createInterpreter(async (_command, _args, _input, options) => {
+      options.onOutput?.("コマンドの出力");
+      return { stdout: "" };
+    });
+
+    await interpreter.run(script(["cd", "gifox"], ["git", "pull"]), {
+      cwd: dir,
+      onOutput: (text) => received.push(text),
+    });
+
+    expect(received).toEqual(["1/2 $ cd gifox\n", "2/2 $ git pull\n"]);
+  });
 });

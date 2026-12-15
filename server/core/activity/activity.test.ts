@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { JsonProjectStore } from "../projects/projectStore";
+import { LiveOutput } from "../runs/liveOutput";
 import { JsonRunStore } from "../runs/runStore";
 import { JsonTaskStore } from "../schedules/taskStore";
 import { JsonSettingsStore } from "../settings/settingsStore";
@@ -145,6 +146,20 @@ describe("getActivity", () => {
     expect(today.map((run) => run.scheduledAt)).toEqual([at(9).toISOString()]);
     expect(running.map((run) => run.scheduledAt)).toEqual([at(11).toISOString(), undefined]);
     expect(running[1]).not.toHaveProperty("scheduledAt");
+  });
+
+  // 途中の出力がある実行だけ、最後の 1 行と届いた時刻が付くことを検証する
+  it("実行中の実行に、途中の出力の最後の 1 行を付ける", async () => {
+    const task = await taskStore.create({ title: "棚卸し", prompt: "p" });
+    const run = await runStore.start(task.id, at(11));
+    await runStore.start(task.id, at(11, 1));
+    const liveOutput = new LiveOutput();
+    liveOutput.append(run.id, "PR を読んでいます\n", at(11, 30));
+
+    const { running } = await getActivity({ taskStore, runStore, projectStore, settingsStore, liveOutput }, now);
+
+    expect(running[0].lastOutput).toEqual({ line: "PR を読んでいます", at: at(11, 30).toISOString() });
+    expect(running[1]).not.toHaveProperty("lastOutput");
   });
 
   // 今日が予定の日でない定期実行と、定期実行でないタスクは、どちらにも入らないことを検証する

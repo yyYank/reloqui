@@ -6,6 +6,7 @@ import { type AppDeps, createApp as createRawApp } from "./app";
 import { continuationPrompt } from "./core/inbox/continuation";
 import { withStatusInstruction } from "./core/runs/outcome";
 import { JsonProjectStore } from "./core/projects/projectStore";
+import { LiveOutput } from "./core/runs/liveOutput";
 import { JsonRunStore } from "./core/runs/runStore";
 import { createAgentRunner } from "./core/runs/runTask";
 import { defaultOllamaSettings } from "./core/schedules/ollamaSettings";
@@ -924,6 +925,33 @@ describe("app", () => {
 
     await vi.waitFor(async () => expect((await runStore.latestByTask(task.id))?.status).toBe("succeeded"));
     expect(await runStore.latestByTask(task.id)).not.toHaveProperty("scheduledAt");
+  });
+
+  // 「今すぐ実行」した実行の途中の出力が、動いているあいだだけ /api/activity に出ることを検証する
+  it("GET /api/activity に途中の出力が出て、終わると消える", async () => {
+    let finish = () => {};
+    runners.codex = createAgentRunner({
+      ask: async (_prompt, options) => {
+        options.onOutput?.("PR を読んでいます\n");
+        await new Promise<void>((resolve) => {
+          finish = resolve;
+        });
+        return "ok";
+      },
+    });
+    const liveOutput = new LiveOutput();
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners, liveOutput });
+    const task = await taskStore.create({ title: "棚卸し", prompt: "p", agent: "codex" });
+    const activity = async () => (await app.request("/api/activity")).json();
+
+    await app.request(`/api/schedules/${task.id}/run`, { method: "POST" });
+
+    await vi.waitFor(async () => expect((await activity()).running[0]?.lastOutput?.line).toBe("PR を読んでいます"));
+    finish();
+    await vi.waitFor(async () =>
+      expect(await activity()).toMatchObject({ running: [], today: [{ state: "needs-review" }] }),
+    );
+    expect(JSON.stringify(await activity())).not.toContain("PR を読んでいます");
   });
 
   // Visualize の切り替えは、一度も選んでいなければオフで、選んだ状態がサーバーに保存され、Settings 画面の保存でも消えないことを検証する

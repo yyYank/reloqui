@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { JsonProjectStore } from "../projects/projectStore";
+import { LiveOutput } from "../runs/liveOutput";
 import { JsonRunStore } from "../runs/runStore";
 import { runSuggestions, SUGGEST_TASK_ID } from "./runSuggestions";
 import { defaultSettings, JsonSettingsStore } from "../settings/settingsStore";
@@ -75,6 +76,31 @@ describe("runSuggestions", () => {
 
     const run = await deps.runStore.latestByTask(SUGGEST_TASK_ID);
     expect(run?.scheduledAt).toBe(new Date(2026, 10, 27, 9, 0).toISOString());
+  });
+
+  // 提案を作っているあいだも途中の出力を持ち、終わると消すことを検証する。
+  // ほかの実行（ollama など）の途中の出力は、外の AI に渡す材料に入れないことも検証する
+  it("途中の出力を実行中だけ持ち、材料には入れない", async () => {
+    await deps.projectStore.create({ name: "reloqui", folders: [{ name: "reloqui", path: dir }] });
+    const liveOutput = new LiveOutput();
+    liveOutput.append("ollama-run", "Slack の内容\n");
+    let during: string | undefined;
+    const agent = deps.agent;
+    deps.liveOutput = liveOutput;
+    deps.agent = {
+      ask: async (prompt, options) => {
+        options.onOutput?.("考えています\n");
+        during = liveOutput.last((await deps.runStore.latestByTask(SUGGEST_TASK_ID))?.id ?? "")?.line;
+        return agent.ask(prompt, options);
+      },
+    };
+
+    await runSuggestions(deps, new Date(2026, 10, 27, 9, 30));
+
+    expect(during).toBe("考えています");
+    expect(liveOutput.last((await deps.runStore.latestByTask(SUGGEST_TASK_ID))?.id ?? "")).toBeUndefined();
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).not.toContain("Slack の内容");
   });
 
   // 提案をオフにしているとき、またはプロジェクトがないときは作らないことを検証する

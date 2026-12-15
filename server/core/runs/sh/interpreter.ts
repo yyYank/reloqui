@@ -14,6 +14,7 @@ async function isDirectory(path: string): Promise<boolean> {
 
 // 各コマンドはシェルを通さず、コマンドと引数に分けたまま execFile で順に実行する。失敗したらそこで止める。
 // cd は builtin として作業フォルダを変え、後のコマンドはそのフォルダで動かす
+// onOutput には、何番目のどのコマンドを動かしているかだけを知らせる。コマンド自体の出力は渡さない
 // formatOutput は各コマンドの stdout を出力に残す前に整える。例外を投げたら、そのコマンドの失敗として扱う
 export function createInterpreter(
   exec: Exec = execWithStdin,
@@ -23,9 +24,10 @@ export function createInterpreter(
     async run(script, options) {
       const outputs: string[] = [];
       let cwd = options.cwd || homedir();
-      for (const { argv } of script.commands) {
+      for (const [index, { argv }] of script.commands.entries()) {
         const [command, ...args] = argv;
         const header = `$ ${argv.join(" ")}`;
+        options.onOutput?.(`${index + 1}/${script.commands.length} ${header}\n`);
         try {
           if (command === "cd") {
             const target = resolve(cwd, args[0]);
@@ -36,7 +38,7 @@ export function createInterpreter(
             outputs.push(header);
             continue;
           }
-          const { stdout } = await exec(command, args, "", { ...options, cwd });
+          const { stdout } = await exec(command, args, "", { ...options, cwd, onOutput: undefined });
           outputs.push(`${header}\n${formatOutput(stdout).trimEnd()}`);
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);

@@ -2,6 +2,7 @@ import type { Agent } from "../runs/agents/agent";
 import type { Exec } from "../runs/exec";
 import { runBody } from "../inbox/inbox";
 import { outcomeOf } from "../runs/outcome";
+import type { LiveOutput } from "../runs/liveOutput";
 import type { JsonProjectStore, Project } from "../projects/projectStore";
 import { projectIdOf } from "../projects/taskProject";
 import type { JsonRunStore, Run } from "../runs/runStore";
@@ -24,6 +25,8 @@ export type RunSuggestionsDeps = {
   suggestionStore: JsonSuggestionStore;
   exec: Exec;
   agent: Agent;
+  // 省略すると途中の出力を持たない
+  liveOutput?: LiveOutput;
   logError?: (message: string) => void;
 };
 
@@ -76,6 +79,7 @@ export async function runSuggestions(deps: RunSuggestionsDeps, now: Date): Promi
     suggestionStore,
     exec,
     agent,
+    liveOutput,
     logError = console.error,
   } = deps;
   const { suggestions } = await settingsStore.get();
@@ -107,7 +111,10 @@ export async function runSuggestions(deps: RunSuggestionsDeps, now: Date): Promi
         runs: projectRuns(project, tasks, projects, runs),
       })),
     );
-    const output = await agent.ask(suggestionPrompt(states), { cwd: codexFolder });
+    const output = await agent.ask(suggestionPrompt(states), {
+      cwd: codexFolder,
+      ...(liveOutput && { onOutput: (text) => liveOutput.append(run.id, text) }),
+    });
     await runStore.succeed(run.id, output);
     await suggestionStore.addMany(
       parseSuggestions(
@@ -120,5 +127,7 @@ export async function runSuggestions(deps: RunSuggestionsDeps, now: Date): Promi
     const message = error instanceof Error ? error.message : String(error);
     logError(`[reloqui] 次の一手の提案に失敗しました (run ${run.id})\n${message}`);
     await runStore.fail(run.id, message);
+  } finally {
+    liveOutput?.clear(run.id);
   }
 }

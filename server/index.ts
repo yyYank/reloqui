@@ -6,6 +6,7 @@ import { createClaudeAgent } from "./core/runs/agents/claudeAgent";
 import { createCodexAgent } from "./core/runs/agents/codexAgent";
 import { createOllamaRunner } from "./core/runs/ollamaRunner";
 import { execWithStdin } from "./core/runs/exec";
+import { LiveOutput } from "./core/runs/liveOutput";
 import { runDueTasks } from "./core/schedules/runDueTasks";
 import { createAgentRunner } from "./core/runs/runTask";
 import { runSuggestions } from "./core/suggestions/runSuggestions";
@@ -38,6 +39,7 @@ const deps = {
     command: createCommandRunner(allowedCommands),
   },
   memoryStore: new FileTaskMemoryStore(join(dataDir, "memory")),
+  liveOutput: new LiveOutput(),
 };
 
 const suggestDeps = { ...deps, exec: execWithStdin, agent: createCodexAgent(execWithStdin, { readOnly: true }) };

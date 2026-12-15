@@ -2,6 +2,7 @@ import { type HistoryState, stateOf } from "../history/history";
 import type { JsonProjectStore, Project } from "../projects/projectStore";
 import { projectIdOf, runProjectId } from "../projects/taskProject";
 import { defaultTimeoutMs } from "../runs/exec";
+import type { LastOutput, LiveOutput } from "../runs/liveOutput";
 import type { JsonRunStore, Run } from "../runs/runStore";
 import { earliestDue, isDue, scheduledTimeToday } from "../schedules/schedule";
 import type { AgentName, JsonTaskStore, Task } from "../schedules/taskStore";
@@ -22,7 +23,8 @@ type ActivityRun = {
 };
 
 // agent は、実行中にタスクを削除したときだけ null
-export type RunningRun = ActivityRun & { agent: AgentName | null };
+// lastOutput は、途中の出力の最後の 1 行。途中を読めないランナーと、まだ何も届いていない実行には無い
+export type RunningRun = ActivityRun & { agent: AgentName | null; lastOutput?: LastOutput };
 export type FinishedRun = ActivityRun & { state: Exclude<HistoryState, "running">; finishedAt: string };
 
 // 今日これから動く、または時刻が来て順番を待っている定期実行
@@ -41,6 +43,7 @@ export type ActivityDeps = {
   runStore: JsonRunStore;
   projectStore: JsonProjectStore;
   settingsStore: JsonSettingsStore;
+  liveOutput?: LiveOutput;
 };
 
 function titleOf(taskId: string, tasks: Task[]): string {
@@ -113,7 +116,7 @@ function isSameDay(a: Date, b: Date): boolean {
 
 // 画面が数秒ごとに取り直すので、実行の本文は返さない。どちらも始まった順に並べる
 export async function getActivity(
-  { taskStore, runStore, projectStore, settingsStore }: ActivityDeps,
+  { taskStore, runStore, projectStore, settingsStore, liveOutput }: ActivityDeps,
   now = new Date(),
 ): Promise<Activity> {
   const tasks = await taskStore.list();
@@ -141,7 +144,10 @@ export async function getActivity(
     queued: [...scheduled.queued, ...suggesting.queued],
     running: runs
       .filter((run) => run.status === "running")
-      .map((run) => ({ ...common(run), agent: agentOf(run.taskId, tasks) })),
+      .map((run) => {
+        const lastOutput = liveOutput?.last(run.id);
+        return { ...common(run), agent: agentOf(run.taskId, tasks), ...(lastOutput && { lastOutput }) };
+      }),
     today: runs.flatMap((run) => {
       const state = stateOf(run);
       return state !== "running" && run.finishedAt && isSameDay(new Date(run.startedAt), now)

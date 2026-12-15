@@ -33,6 +33,7 @@ import { projectLabel } from "./schedules/folderChoice";
 import { SchedulesPage } from "./schedules/SchedulesPage";
 import { SettingsPage } from "./settings/SettingsPage";
 import { ActivityPanel } from "./visualize/ActivityPanel";
+import { LiveRunningIndicator } from "./visualize/RunningIndicator";
 import { useActivity } from "./visualize/useActivity";
 import { useVisualize } from "./visualize/useVisualize";
 import { VisualizeToggle } from "./visualize/VisualizeToggle";
@@ -199,7 +200,8 @@ export function App() {
   const failureCount = useFailureCount(route);
   const { visualize, toggle } = useVisualize();
   const visualizing = visualize && route === "inbox";
-  const activity = useActivity(visualizing);
+  // メニューの印はどの画面でも出すので、Inbox 以外でも取り直す
+  const activity = useActivity(visualize);
   const reviewCount = needsReviewCount(items ?? [], selectedProject);
   const visibleItems = items?.filter((item) => matchesProject(item.projectId, selectedProject));
   // 「すべて」で見ているときは、各行に Project の名前を出す
@@ -242,7 +244,10 @@ export function App() {
             ))}
           </ul>
         </div>
-        <NavLink to="settings" current={route} label="Settings" icon={Settings} />
+        <div className="sidebar-bottom">
+          {visualize && <LiveRunningIndicator activity={activity} />}
+          <NavLink to="settings" current={route} label="Settings" icon={Settings} />
+        </div>
       </nav>
 
       {visualizing && <ActivityPanel activity={activity} selectedProject={selectedProject} projects={projects} />}

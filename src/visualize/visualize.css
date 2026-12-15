@@ -158,9 +158,62 @@
   }
 }
 
+/* メニューの下の、実行中の印 */
+.running-indicator {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: inherit;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.running-indicator.on {
+  border-color: var(--accent);
+}
+
+.running-indicator-mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+}
+
+.running-indicator-mark.spinning {
+  border-color: var(--accent-border);
+  border-top-color: var(--accent);
+  animation: activity-spin 0.9s linear infinite;
+}
+
+.running-indicator-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.running-indicator-title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.running-indicator-meta {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* 「視差効果を減らす」を選んでいる人には動きを止め、文字と色だけで伝える */
 @media (prefers-reduced-motion: reduce) {
-  .elapsed-ring .orbit {
+  .elapsed-ring .orbit,
+  .running-indicator-mark.spinning {
     animation: none;
   }
 

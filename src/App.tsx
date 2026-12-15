@@ -22,6 +22,7 @@ import { formatInboxTime } from "./inbox/formatInboxTime";
 import { type ApiInboxEntry, fromApi } from "./inbox/fromApi";
 import type { InboxItem, InboxKind, InboxStatus } from "./inbox/types";
 import { renderMarkdown } from "./markdown/renderMarkdown";
+import { ALL_PROJECTS, UNCLASSIFIED } from "./projects/projectFilter";
 import { ProjectsPage } from "./projects/ProjectsPage";
 import { parseRoute, type Route } from "./route";
 import { SchedulesPage } from "./schedules/SchedulesPage";
@@ -64,6 +65,66 @@ function useInbox(route: Route): { items: InboxItem[] | undefined; reload: () =>
     return () => clearInterval(timer);
   }, [route]);
   return { items, reload };
+}
+
+type ProjectChoice = { id: string; name: string };
+
+// 切り替えで選んだ Project はサーバーに保存する。Project の登録や削除を映すため、画面を移るたびに取り直す
+function useSelectedProject(route: Route): {
+  projects: ProjectChoice[];
+  selectedProject: string;
+  select: (value: string) => Promise<void>;
+} {
+  const [projects, setProjects] = useState<ProjectChoice[]>([]);
+  const [selectedProject, setSelectedProject] = useState(ALL_PROJECTS);
+  useEffect(() => {
+    fetch("/api/projects")
+      .then((res) => res.json())
+      .then(setProjects)
+      .catch(() => setProjects([]));
+    fetch("/api/settings/selected-project")
+      .then((res) => res.json())
+      .then((body: { selectedProject: string }) => setSelectedProject(body.selectedProject))
+      .catch(() => setSelectedProject(ALL_PROJECTS));
+  }, [route]);
+  const select = async (value: string) => {
+    const res = await fetch("/api/settings/selected-project", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ selectedProject: value }),
+    });
+    if (res.ok) {
+      setSelectedProject(value);
+    }
+  };
+  return { projects, selectedProject, select };
+}
+
+function ProjectSwitcher({
+  projects,
+  selectedProject,
+  onSelect,
+}: {
+  projects: ProjectChoice[];
+  selectedProject: string;
+  onSelect: (value: string) => void;
+}) {
+  return (
+    <select
+      className="project-switcher"
+      aria-label="Project の切り替え"
+      value={selectedProject}
+      onChange={(e) => onSelect(e.target.value)}
+    >
+      <option value={ALL_PROJECTS}>すべて</option>
+      {projects.map((project) => (
+        <option key={project.id} value={project.id}>
+          {project.name}
+        </option>
+      ))}
+      <option value={UNCLASSIFIED}>未分類</option>
+    </select>
+  );
 }
 
 async function postJson(url: string, body?: unknown): Promise<boolean> {
@@ -131,6 +192,7 @@ function formatClock(date: Date): string {
 export function App() {
   const route = useRoute();
   const { items, reload } = useInbox(route);
+  const { projects, selectedProject, select } = useSelectedProject(route);
   const reviewCount = items?.filter((item) => item.status === "needs-review").length ?? 0;
 
   return (
@@ -146,24 +208,27 @@ export function App() {
       </header>
 
       <nav className="sidebar">
-        <ul>
-          {navItems.map((item) => (
-            <li key={item.route}>
-              <NavLink
-                to={item.route}
-                current={route}
-                label={item.label}
-                icon={item.icon}
-                count={item.route === "inbox" ? reviewCount : undefined}
-              />
-            </li>
-          ))}
-        </ul>
+        <div className="sidebar-main">
+          <ProjectSwitcher projects={projects} selectedProject={selectedProject} onSelect={select} />
+          <ul>
+            {navItems.map((item) => (
+              <li key={item.route}>
+                <NavLink
+                  to={item.route}
+                  current={route}
+                  label={item.label}
+                  icon={item.icon}
+                  count={item.route === "inbox" ? reviewCount : undefined}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
         <NavLink to="settings" current={route} label="Settings" icon={Settings} />
       </nav>
 
       {route === "inbox" && <InboxPage items={items} reload={reload} />}
-      {route === "schedules" && <SchedulesPage />}
+      {route === "schedules" && <SchedulesPage selectedProject={selectedProject} />}
       {route === "history" && <HistoryPage />}
       {route === "projects" && <ProjectsPage />}
       {route === "settings" && <SettingsPage />}

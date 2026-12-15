@@ -7,6 +7,7 @@ import { type JsonProjectStore, projectPath } from "./core/projects/projectStore
 import { deleteProject, listProjects, parseNewProject } from "./core/projects/projects";
 import type { JsonRunStore } from "./core/runs/runStore";
 import { type JsonSettingsStore, parseSettings } from "./core/settings/settingsStore";
+import { isSelectableProject, resolveSelectedProject } from "./core/settings/selectedProject";
 import type { JsonSuggestionStore } from "./core/suggestions/suggestionStore";
 import { type Runner, runTask } from "./core/runs/runTask";
 import type { TaskMemoryStore } from "./core/schedules/taskMemory";
@@ -260,6 +261,21 @@ export function createApp({
   );
 
   app.get("/settings", async (c) => c.json(await settingsStore.get()));
+
+  app.get("/settings/selected-project", async (c) =>
+    c.json({
+      selectedProject: resolveSelectedProject((await settingsStore.get()).selectedProject, await projectStore.list()),
+    }),
+  );
+
+  app.put("/settings/selected-project", async (c) => {
+    const { selectedProject } = ((await c.req.json().catch(() => undefined)) ?? {}) as Record<string, unknown>;
+    if (!isSelectableProject(selectedProject, await projectStore.list())) {
+      return c.json({ error: "すべて・未分類・登録したプロジェクトのどれかを選んでください" }, 400);
+    }
+    await settingsStore.save({ ...(await settingsStore.get()), selectedProject });
+    return c.json({ selectedProject });
+  });
 
   app.put("/settings", async (c) => {
     const settings = parseSettings(await c.req.json().catch(() => undefined), await settingsStore.get());

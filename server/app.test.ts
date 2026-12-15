@@ -815,6 +815,79 @@ describe("app", () => {
     });
   });
 
+  // 切り替えで選んだ Project は、一度も選んでいなければ「すべて」で、選んだものはサーバーに保存されて読み直せることを検証する
+  it("GET・PUT /api/settings/selected-project で選んだ Project を保存する", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const project = await projectStore.create({ name: "認証基盤", folders: [] });
+    const put = (body: unknown) =>
+      app.request("/api/settings/selected-project", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const get = async () => (await app.request("/api/settings/selected-project")).json();
+
+    expect(await get()).toEqual({ selectedProject: "all" });
+    expect((await put({ selectedProject: project.id })).status).toBe(200);
+    expect(await get()).toEqual({ selectedProject: project.id });
+    expect((await new JsonSettingsStore(join(dir, "settings.json")).get()).selectedProject).toBe(project.id);
+    expect((await put({ selectedProject: "unclassified" })).status).toBe(200);
+    expect(await get()).toEqual({ selectedProject: "unclassified" });
+    expect((await put({ selectedProject: "all" })).status).toBe(200);
+    expect(await get()).toEqual({ selectedProject: "all" });
+  });
+
+  // 登録のない Project や正しくない値は 400 で断り、選んでいるものを変えないことを検証する
+  it("PUT /api/settings/selected-project は不正な値を 400 にする", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const put = (body: unknown) =>
+      app.request("/api/settings/selected-project", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+    expect((await put({ selectedProject: "unclassified" })).status).toBe(200);
+    expect((await put({ selectedProject: "missing" })).status).toBe(400);
+    expect((await put({ selectedProject: 1 })).status).toBe(400);
+    expect((await put({})).status).toBe(400);
+    expect((await settingsStore.get()).selectedProject).toBe("unclassified");
+  });
+
+  // 選んでいた Project が削除されたら、「すべて」を選んでいるものとして返すことを検証する
+  it("選んでいた Project を削除すると、すべてに戻る", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const project = await projectStore.create({ name: "採用", folders: [] });
+    await app.request("/api/settings/selected-project", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ selectedProject: project.id }),
+    });
+
+    await app.request(`/api/projects/${project.id}`, { method: "DELETE" });
+
+    expect(await (await app.request("/api/settings/selected-project")).json()).toEqual({ selectedProject: "all" });
+  });
+
+  // Settings 画面で提案や許可するコマンドを保存しても、選んでいる Project は変わらないことを検証する
+  it("PUT /api/settings は選んでいる Project を保つ", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    await app.request("/api/settings/selected-project", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ selectedProject: "unclassified" }),
+    });
+
+    const res = await app.request("/api/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ suggestions: { enabled: false, times: ["09:00"] } }),
+    });
+
+    expect(res.status).toBe(200);
+    expect((await settingsStore.get()).selectedProject).toBe("unclassified");
+  });
+
   // 設定を読み出して更新でき、正しくない時刻は 400 になることを検証する
   it("GET・PUT /api/settings で次の一手の提案の設定を変える", async () => {
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });

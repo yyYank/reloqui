@@ -1,6 +1,7 @@
 import { Brain, Calendar, Copy, Play, Plus, Save, Trash2, Undo2, X } from "lucide-react";
 import { type SubmitEvent, useEffect, useState } from "react";
 import { renderMarkdown } from "../markdown/renderMarkdown";
+import { defaultProjectId, matchesProject } from "../projects/projectFilter";
 import { folderChoice, type ProjectOption, projectFolders, projectLabel } from "./folderChoice";
 import { lastRunLabel } from "./lastRunLabel";
 import { type MemoryChange, memoryChangeLabel } from "./memoryChangeLabel";
@@ -30,9 +31,11 @@ function defaultRepeat(type: Repeat["type"]): Repeat {
   return { type };
 }
 
-export function SchedulesPage() {
-  const [schedules, setSchedules] = useState<ScheduleEntry[]>();
-  const [form, setForm] = useState(emptyForm);
+export function SchedulesPage({ selectedProject }: { selectedProject: string }) {
+  const [allSchedules, setSchedules] = useState<ScheduleEntry[]>();
+  const schedules = allSchedules?.filter((entry) => matchesProject(entry.projectId, selectedProject));
+  const newForm = () => ({ ...emptyForm, projectId: defaultProjectId(selectedProject) });
+  const [form, setForm] = useState(newForm);
   const [error, setError] = useState<string>();
   const [editingId, setEditingId] = useState<string>();
   const [projects, setProjects] = useState<ProjectOption[]>([]);
@@ -53,6 +56,13 @@ export function SchedulesPage() {
   const chooseProject = (value: string) => setForm({ ...form, projectId: value === "" ? null : value });
   const [notice, setNotice] = useState<string>();
   const now = new Date();
+
+  // 切り替えで Project を選び直したら、新規登録のフォームの Project もそれに合わせる
+  useEffect(() => {
+    if (!editingId) {
+      setForm((current) => ({ ...current, projectId: defaultProjectId(selectedProject) }));
+    }
+  }, [selectedProject]);
 
   const setOllama = (patch: Partial<OllamaSettings>) => setForm({ ...form, ollama: { ...form.ollama, ...patch } });
   const setMcpServers = (mcpServers: McpServer[]) => setOllama({ mcpServers });
@@ -137,7 +147,7 @@ export function SchedulesPage() {
   const reset = () => {
     setEditingId(undefined);
     setCustomFolder(false);
-    setForm(emptyForm);
+    setForm(newForm());
     setError(undefined);
     setNotice(undefined);
   };

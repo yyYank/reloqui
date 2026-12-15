@@ -5,6 +5,7 @@ import { RunningCards } from "./RunningCards";
 
 const run = (id: string, title: string): RunningRun => ({
   id,
+  taskId: id,
   title,
   projectId: "p1",
   agent: "codex",

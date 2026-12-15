@@ -34,6 +34,7 @@ import { SchedulesPage } from "./schedules/SchedulesPage";
 import { SettingsPage } from "./settings/SettingsPage";
 import { ActivityPanel } from "./visualize/ActivityPanel";
 import { LiveRunningIndicator } from "./visualize/RunningIndicator";
+import { TodayPanel } from "./visualize/TodayPanel";
 import { useActivity } from "./visualize/useActivity";
 import { useVisualize } from "./visualize/useVisualize";
 import { VisualizeToggle } from "./visualize/VisualizeToggle";
@@ -258,6 +259,9 @@ export function App() {
           projectLabelOf={rowProjectLabel}
           visualizeToggle={<VisualizeToggle on={visualize} onToggle={toggle} />}
         />
+      )}
+      {visualizing && activity && (
+        <TodayPanel activity={activity} selectedProject={selectedProject} projects={projects} />
       )}
       {route === "schedules" && <SchedulesPage selectedProject={selectedProject} />}
       {route === "history" && <HistoryPage selectedProject={selectedProject} projects={projects} />}

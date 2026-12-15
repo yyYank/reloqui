@@ -5,6 +5,7 @@ import { RunningIndicator } from "./RunningIndicator";
 
 const run = (id: string, title: string, projectId: string | null): RunningRun => ({
   id,
+  taskId: id,
   title,
   projectId,
   agent: "codex",

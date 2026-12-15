@@ -8,6 +8,8 @@ import { SUGGEST_TASK_ID, SUGGEST_TITLE } from "../suggestions/suggestionStore";
 
 type ActivityRun = {
   id: string;
+  // 今日の帯で、同じ仕事の実行を 1 行にまとめるために使う
+  taskId: string;
   title: string;
   // 属する Project。null は未分類（Inbox・History と同じく、実行のタスクからたどる）
   projectId: string | null;
@@ -59,6 +61,7 @@ export async function getActivity(
   const runs = (await runStore.list()).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
   const common = (run: Run): ActivityRun => ({
     id: run.id,
+    taskId: run.taskId,
     title: titleOf(run.taskId, tasks),
     projectId: runProjectId(run.taskId, tasks, projects),
     startedAt: run.startedAt,

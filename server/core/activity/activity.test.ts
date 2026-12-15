@@ -33,7 +33,13 @@ describe("getActivity", () => {
     const project = await projectStore.create({ name: "認証基盤", folders: [] });
     const task = await taskStore.create({ title: "PR の確認", prompt: "p", agent: "codex", projectId: project.id });
     const run = await runStore.start(task.id, at(11));
-    const common = { id: run.id, title: "PR の確認", projectId: project.id, startedAt: at(11).toISOString() };
+    const common = {
+      id: run.id,
+      taskId: task.id,
+      title: "PR の確認",
+      projectId: project.id,
+      startedAt: at(11).toISOString(),
+    };
 
     expect(await activity()).toEqual({ running: [{ ...common, agent: "codex" }], today: [], timeoutMinutes: 30 });
 

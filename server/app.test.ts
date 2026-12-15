@@ -832,7 +832,9 @@ describe("app", () => {
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      running: [{ id: run.id, title: "棚卸し", projectId: null, agent: "codex", startedAt: run.startedAt }],
+      running: [
+        { id: run.id, taskId: task.id, title: "棚卸し", projectId: null, agent: "codex", startedAt: run.startedAt },
+      ],
       today: [],
       timeoutMinutes: 30,
     });

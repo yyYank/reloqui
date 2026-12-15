@@ -1,21 +1,14 @@
-import { type JsonProjectStore, type NewProject, type Project, projectPath } from "./projectStore";
+import type { JsonProjectStore, NewProject, Project, ProjectFolder } from "./projectStore";
 import type { JsonTaskStore } from "../schedules/taskStore";
 import { projectIdOf } from "./taskProject";
 
-// いまの画面と API は、Project を名前とパス 1 つとして受け渡す
-export type ProjectResponse = { id: string; name: string; path: string };
-
-export type ProjectEntry = ProjectResponse & { scheduleCount: number };
-
-export function toProjectResponse(project: Project): ProjectResponse {
-  return { id: project.id, name: project.name, path: projectPath(project) };
-}
+export type ProjectEntry = Project & { scheduleCount: number };
 
 export async function listProjects(projectStore: JsonProjectStore, taskStore: JsonTaskStore): Promise<ProjectEntry[]> {
   const tasks = await taskStore.list();
   const projects = await projectStore.list();
   return projects.map((project) => ({
-    ...toProjectResponse(project),
+    ...project,
     scheduleCount: tasks.filter((task) => task.schedule && projectIdOf(task, projects) === project.id).length,
   }));
 }
@@ -38,10 +31,27 @@ export async function deleteProject(
   return projectStore.delete(id);
 }
 
-export function parseNewProject(body: unknown): NewProject | undefined {
-  const { name, path } = (body ?? {}) as Record<string, unknown>;
-  if (typeof name !== "string" || name.trim() === "" || typeof path !== "string" || path.trim() === "") {
+function isFilled(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+// フォルダの名前は空でもよい。パスは必須
+function parseFolder(value: unknown): ProjectFolder | undefined {
+  const { name, path } = (value ?? {}) as Record<string, unknown>;
+  if ((name !== undefined && typeof name !== "string") || !isFilled(path)) {
     return undefined;
   }
-  return { name: name.trim(), folders: [{ name: name.trim(), path: path.trim() }] };
+  return { name: (name ?? "").trim(), path: path.trim() };
+}
+
+export function parseNewProject(body: unknown): NewProject | undefined {
+  const { name, folders } = (body ?? {}) as Record<string, unknown>;
+  if (!isFilled(name) || !Array.isArray(folders)) {
+    return undefined;
+  }
+  const parsed = folders.map(parseFolder);
+  if (parsed.some((folder) => folder === undefined)) {
+    return undefined;
+  }
+  return { name: name.trim(), folders: parsed as ProjectFolder[] };
 }

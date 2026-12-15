@@ -4,7 +4,7 @@ import { continuationPrompt } from "./core/inbox/continuation";
 import { listHistory } from "./core/history/history";
 import { listInbox, runBody } from "./core/inbox/inbox";
 import { type JsonProjectStore, projectPath } from "./core/projects/projectStore";
-import { deleteProject, listProjects, parseNewProject, toProjectResponse } from "./core/projects/projects";
+import { deleteProject, listProjects, parseNewProject } from "./core/projects/projects";
 import type { JsonRunStore } from "./core/runs/runStore";
 import { type JsonSettingsStore, parseSettings } from "./core/settings/settingsStore";
 import type { JsonSuggestionStore } from "./core/suggestions/suggestionStore";
@@ -30,7 +30,12 @@ const localHosts = ["localhost", "127.0.0.1"];
 const invalidScheduleMessage = "名前・指示文（コマンド）・時刻(HH:MM)・ランナー・作業フォルダを正しく指定してください";
 const missingFolderMessage = "作業フォルダが見つかりません";
 const unknownProjectMessage = "登録されていないプロジェクトです";
-const invalidProjectMessage = "名前とパスを指定してください";
+const invalidProjectMessage = "名前を指定し、フォルダにはパスを指定してください";
+const missingProjectFolderMessage = "見つからないフォルダがあります";
+
+async function allDirectories(paths: string[]): Promise<boolean> {
+  return (await Promise.all(paths.map(isDirectory))).every(Boolean);
+}
 
 // 「進める」に添える追加の指示。空なら指示なし
 async function readInstruction(req: { json: () => Promise<unknown> }): Promise<string | undefined> {
@@ -229,10 +234,10 @@ export function createApp({
     if (!input) {
       return c.json({ error: invalidProjectMessage }, 400);
     }
-    if (!(await isDirectory(projectPath(input)))) {
-      return c.json({ error: missingFolderMessage }, 400);
+    if (!(await allDirectories(input.folders.map((folder) => folder.path)))) {
+      return c.json({ error: missingProjectFolderMessage }, 400);
     }
-    return c.json(toProjectResponse(await projectStore.create(input)), 201);
+    return c.json(await projectStore.create(input), 201);
   });
 
   app.put("/projects/:id", async (c) => {
@@ -240,11 +245,11 @@ export function createApp({
     if (!input) {
       return c.json({ error: invalidProjectMessage }, 400);
     }
-    if (!(await isDirectory(projectPath(input)))) {
-      return c.json({ error: missingFolderMessage }, 400);
+    if (!(await allDirectories(input.folders.map((folder) => folder.path)))) {
+      return c.json({ error: missingProjectFolderMessage }, 400);
     }
     const updated = await projectStore.update(c.req.param("id"), input);
-    return updated ? c.json(toProjectResponse(updated)) : c.json({ error: "not found" }, 404);
+    return updated ? c.json(updated) : c.json({ error: "not found" }, 404);
   });
 
   // プロジェクトを消しても、定期実行は未分類として残り、パスを持っているのでそのまま動く

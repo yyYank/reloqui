@@ -1,14 +1,15 @@
 import { FolderGit2, Plus, Save, Trash2, X } from "lucide-react";
 import { type SubmitEvent, useEffect, useState } from "react";
+import { deleteConfirmMessage, type ProjectFolder, type ProjectForm, toProjectBody } from "./projectForm";
 
 export type ProjectEntry = {
   id: string;
   name: string;
-  path: string;
+  folders: ProjectFolder[];
   scheduleCount: number;
 };
 
-const emptyForm = { name: "", path: "" };
+const emptyForm: ProjectForm = { name: "", folders: [] };
 
 export function ProjectsPage() {
   const [projects, setProjects] = useState<ProjectEntry[]>();
@@ -34,9 +35,13 @@ export function ProjectsPage() {
 
   const startEdit = (project: ProjectEntry) => {
     setEditingId(project.id);
-    setForm({ name: project.name, path: project.path });
+    setForm({ name: project.name, folders: project.folders });
     setError(undefined);
   };
+
+  const setFolders = (folders: ProjectFolder[]) => setForm({ ...form, folders });
+  const updateFolder = (index: number, patch: Partial<ProjectFolder>) =>
+    setFolders(form.folders.map((folder, i) => (i === index ? { ...folder, ...patch } : folder)));
 
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -44,7 +49,7 @@ export function ProjectsPage() {
     const res = await fetch(editingId ? `/api/projects/${editingId}` : "/api/projects", {
       method: editingId ? "PUT" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
+      body: JSON.stringify(toProjectBody(form)),
     });
     if (!res.ok) {
       setError((await res.json()).error ?? "保存できませんでした");
@@ -55,7 +60,8 @@ export function ProjectsPage() {
   };
 
   const remove = async () => {
-    if (!editingId || !window.confirm(`「${form.name}」を削除しますか？定期実行はそのまま残ります。`)) {
+    const scheduleCount = projects?.find((project) => project.id === editingId)?.scheduleCount ?? 0;
+    if (!editingId || !window.confirm(deleteConfirmMessage(form.name, scheduleCount))) {
       return;
     }
     const res = await fetch(`/api/projects/${editingId}`, { method: "DELETE" });
@@ -87,8 +93,9 @@ export function ProjectsPage() {
                 </span>
                 <span className="schedule-row-body">
                   <span className="inbox-row-title">{project.name}</span>
-                  <span className="inbox-row-excerpt">{project.path}</span>
-                  <span className="inbox-row-excerpt">定期実行 {project.scheduleCount}件</span>
+                  <span className="inbox-row-excerpt">
+                    フォルダ {project.folders.length}個・定期実行 {project.scheduleCount}件
+                  </span>
                 </span>
               </button>
             </li>
@@ -104,17 +111,46 @@ export function ProjectsPage() {
             <input
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="reloqui"
+              placeholder="xxx 開発"
             />
           </label>
-          <label>
-            パス
-            <input
-              value={form.path}
-              onChange={(e) => setForm({ ...form, path: e.target.value })}
-              placeholder="/Users/you/ghq/github.com/you/project"
-            />
-          </label>
+          <div className="project-folders">
+            <span className="field-label">フォルダ（なくてもよい）</span>
+            {form.folders.length === 0 && <p className="muted">なし</p>}
+            {form.folders.map((folder, index) => (
+              // 名前が空や重複の行もあるので、並び順をキーにする
+              <div className="project-folder-row" key={index}>
+                <input
+                  aria-label="フォルダの名前"
+                  value={folder.name}
+                  onChange={(e) => updateFolder(index, { name: e.target.value })}
+                  placeholder="apps"
+                />
+                <input
+                  aria-label="フォルダのパス"
+                  value={folder.path}
+                  onChange={(e) => updateFolder(index, { path: e.target.value })}
+                  placeholder="/Users/you/ghq/github.com/you/project"
+                />
+                <button
+                  type="button"
+                  className="secondary icon-only"
+                  aria-label="フォルダを消す"
+                  onClick={() => setFolders(form.folders.filter((_, i) => i !== index))}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setFolders([...form.folders, { name: "", path: "" }])}
+            >
+              <Plus size={18} />
+              フォルダを足す
+            </button>
+          </div>
           {error && <p className="form-error">{error}</p>}
           <div className="actions">
             <button type="submit" className="primary">

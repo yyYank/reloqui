@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -541,11 +541,13 @@ describe("app", () => {
     ]);
   });
 
-  // プロジェクトを登録すると一覧に出て、そのパスを使う定期実行の件数がつくことを検証する
+  // プロジェクトを名前とフォルダ（0 個以上）で登録でき、一覧にフォルダと属する定期実行の数が出ることを検証する
   it("POST /api/projects で登録したプロジェクトが GET /api/projects に出る", async () => {
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
-    await taskStore.create({ title: "同期", prompt: "同期して", schedule: "09:00", cwd: dir });
-    await taskStore.create({ title: "別", prompt: "別", schedule: "09:00", cwd: "/elsewhere" });
+    const apps = join(dir, "apps");
+    const api = join(dir, "api");
+    await mkdir(apps);
+    await mkdir(api);
     const post = (body: unknown) =>
       app.request("/api/projects", {
         method: "POST",
@@ -553,18 +555,61 @@ describe("app", () => {
         body: JSON.stringify(body),
       });
 
-    const created = await post({ name: "reloqui", path: dir });
-    expect(created.status).toBe(201);
-    const project = await created.json();
-    expect((await post({ name: "", path: dir })).status).toBe(400);
-    expect((await post({ name: "missing", path: join(dir, "missing") })).status).toBe(400);
+    const hiring = await post({ name: "採用", folders: [] });
+    expect(hiring.status).toBe(201);
+    const dev = await post({
+      name: "xxx 開発",
+      folders: [
+        { name: "apps", path: apps },
+        { name: "api", path: api },
+      ],
+    });
+    expect(dev.status).toBe(201);
+    const devProject = await dev.json();
+    await taskStore.create({ title: "PR", prompt: "p", schedule: "09:00", cwd: apps, projectId: devProject.id });
 
     expect(await (await app.request("/api/projects")).json()).toEqual([
-      { id: project.id, name: "reloqui", path: dir, scheduleCount: 1 },
+      { id: (await hiring.json()).id, name: "採用", folders: [], scheduleCount: 0 },
+      {
+        id: devProject.id,
+        name: "xxx 開発",
+        folders: [
+          { name: "apps", path: apps },
+          { name: "api", path: api },
+        ],
+        scheduleCount: 1,
+      },
     ]);
   });
 
-  // プロジェクトを更新・削除でき、存在しないIDは 404 になることを検証する
+  // 名前が空、フォルダの形が正しくない、実在しないフォルダを含む登録は 400 で断り、何も保存しないことを検証する
+  it("POST /api/projects は不正な入力を 400 にする", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const post = (body: unknown) =>
+      app.request("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+    expect((await post({ name: "", folders: [] })).status).toBe(400);
+    expect((await post({ name: "a" })).status).toBe(400);
+    expect((await post({ name: "a", folders: [{ name: "x", path: "" }] })).status).toBe(400);
+    expect(
+      (
+        await post({
+          name: "a",
+          folders: [
+            { name: "ok", path: dir },
+            { name: "missing", path: join(dir, "missing") },
+          ],
+        })
+      ).status,
+    ).toBe(400);
+    expect(await projectStore.list()).toEqual([]);
+  });
+
+  // プロジェクトを更新・削除でき、実在しないフォルダの更新は断り、存在しないIDは 404 になることを検証する
   it("PUT・DELETE /api/projects/:id でプロジェクトを更新・削除する", async () => {
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
     const project = await projectStore.create({ name: "reloqui", folders: [{ name: "reloqui", path: dir }] });
@@ -575,15 +620,41 @@ describe("app", () => {
         body: JSON.stringify(body),
       });
 
-    expect((await put(project.id, { name: "reloqui本体", path: dir })).status).toBe(200);
-    expect(await projectStore.list()).toEqual([
-      { id: project.id, name: "reloqui本体", folders: [{ name: "reloqui本体", path: dir }] },
-    ]);
-    expect((await put("missing", { name: "a", path: dir })).status).toBe(404);
+    expect((await put(project.id, { name: "reloqui本体", folders: [] })).status).toBe(200);
+    expect(await projectStore.list()).toEqual([{ id: project.id, name: "reloqui本体", folders: [] }]);
+    expect((await put(project.id, { name: "x", folders: [{ name: "m", path: join(dir, "missing") }] })).status).toBe(
+      400,
+    );
+    expect(await projectStore.list()).toEqual([{ id: project.id, name: "reloqui本体", folders: [] }]);
+    expect((await put("missing", { name: "a", folders: [] })).status).toBe(404);
 
     expect((await app.request(`/api/projects/${project.id}`, { method: "DELETE" })).status).toBe(204);
     expect(await projectStore.list()).toEqual([]);
     expect((await app.request(`/api/projects/${project.id}`, { method: "DELETE" })).status).toBe(404);
+  });
+
+  // フォルダのパスを変えても、そのパスを使っていた定期実行の作業フォルダは書き換えないことを検証する
+  it("PUT /api/projects/:id でフォルダを変えても定期実行の作業フォルダは変えない", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const moved = join(dir, "moved");
+    await mkdir(moved);
+    const project = await projectStore.create({ name: "reloqui", folders: [{ name: "reloqui", path: dir }] });
+    const task = await taskStore.create({
+      title: "同期",
+      prompt: "p",
+      schedule: "09:00",
+      cwd: dir,
+      projectId: project.id,
+    });
+
+    const res = await app.request(`/api/projects/${project.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "reloqui", folders: [{ name: "reloqui", path: moved }] }),
+    });
+
+    expect(res.status).toBe(200);
+    expect(await taskStore.get(task.id)).toMatchObject({ cwd: dir, projectId: project.id });
   });
 
   // 定期実行に属する Project を付けて登録でき、付けなければ未分類、登録のない Project は 400 で何も保存しないことを検証する
@@ -691,7 +762,7 @@ describe("app", () => {
     await taskStore.create({ title: "未分類", prompt: "p", schedule: "09:00", cwd: dir, projectId: null });
 
     expect(await (await app.request("/api/projects")).json()).toEqual([
-      { id: project.id, name: "reloqui", path: dir, scheduleCount: 2 },
+      { id: project.id, name: "reloqui", folders: [{ name: "reloqui", path: dir }], scheduleCount: 2 },
     ]);
   });
 

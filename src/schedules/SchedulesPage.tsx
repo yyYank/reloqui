@@ -61,9 +61,16 @@ export function SchedulesPage() {
 
   // 実行中の状態や結果が変わるので、定期的に取り直す
   useEffect(() => {
+    // 作業フォルダの選択肢は、いったん各 Project の最初のフォルダにする
     fetch("/api/projects")
       .then((res) => res.json())
-      .then(setProjects)
+      .then((list: { id: string; name: string; folders: { path: string }[] }[]) =>
+        setProjects(
+          list.flatMap((project) =>
+            project.folders[0] ? [{ id: project.id, name: project.name, path: project.folders[0].path }] : [],
+          ),
+        ),
+      )
       .catch(() => setProjects([]));
   }, []);
 

@@ -510,7 +510,8 @@ p {
   font-weight: 600;
 }
 
-.mcp-servers {
+.mcp-servers,
+.project-folders {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -518,21 +519,25 @@ p {
 }
 
 .mcp-servers .field-label,
+.project-folders .field-label,
 .memory-diff .field-label {
   font-weight: 600;
 }
 
-.mcp-server-row {
+.mcp-server-row,
+.project-folder-row {
   display: flex;
   align-self: stretch;
   gap: 8px;
 }
 
-.mcp-server-row input:first-child {
+.mcp-server-row input:first-child,
+.project-folder-row input:first-child {
   flex: 1;
 }
 
-.mcp-server-row input:nth-child(2) {
+.mcp-server-row input:nth-child(2),
+.project-folder-row input:nth-child(2) {
   flex: 2;
 }
 

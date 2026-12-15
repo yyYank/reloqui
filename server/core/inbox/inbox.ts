@@ -4,7 +4,12 @@ import { runProjectId, suggestionProjectId } from "../projects/taskProject";
 import type { JsonRunStore, Run } from "../runs/runStore";
 import { isCommand } from "../runs/commandRunner";
 import type { TaskMemoryStore } from "../schedules/taskMemory";
-import { type JsonSuggestionStore, SUGGEST_TASK_ID, type Suggestion } from "../suggestions/suggestionStore";
+import {
+  type JsonSuggestionStore,
+  SUGGEST_TASK_ID,
+  SUGGEST_TITLE,
+  type Suggestion,
+} from "../suggestions/suggestionStore";
 import type { JsonTaskStore } from "../schedules/taskStore";
 
 // 人間に見せる実行の本文。成功なら申告の行を除いた出力、失敗ならエラー
@@ -75,7 +80,7 @@ export async function listInbox({
     entries.push({
       id: run.id,
       kind: "run",
-      title: isSuggestRun ? "次の一手の提案" : (task?.title ?? "削除されたタスク"),
+      title: isSuggestRun ? SUGGEST_TITLE : (task?.title ?? "削除されたタスク"),
       status: run.status === "succeeded" ? outcomeOf(run) : "needs-review",
       body: runBody(run),
       canContinue: !isCommand(task?.agent),

@@ -19,7 +19,7 @@ export type HistoryEntry = {
   finishedAt?: string;
 };
 
-function stateOf(run: Run): HistoryState {
+export function stateOf(run: Run): HistoryState {
   if (run.status === "succeeded") {
     return outcomeOf(run);
   }

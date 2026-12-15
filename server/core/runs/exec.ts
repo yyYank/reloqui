@@ -11,7 +11,7 @@ export type Exec = (
 ) => Promise<{ stdout: string }>;
 
 // CLI が止まったままだと後の定期実行もすべて待たされるので、既定で 30 分で打ち切る
-const defaultTimeoutMs = 30 * 60_000;
+export const defaultTimeoutMs = 30 * 60_000;
 
 function formatDuration(ms: number): string {
   return ms >= 60_000 ? `${Math.round(ms / 60_000)}分` : `${ms / 1000}秒`;

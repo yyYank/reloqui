@@ -4,6 +4,8 @@ import type { SuggestionDraft } from "./suggestions";
 
 // 提案を作る実行は、ふつうのタスクと区別するためにこの ID で記録する
 export const SUGGEST_TASK_ID = "reloqui:suggest";
+// 提案を作る実行にはタスクがないので、画面に出す題をここで決める
+export const SUGGEST_TITLE = "次の一手の提案";
 
 export type Suggestion = SuggestionDraft & {
   id: string;

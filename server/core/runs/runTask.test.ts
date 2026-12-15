@@ -54,8 +54,8 @@ describe("runTask", () => {
     const runStore = new JsonRunStore(join(dir, "runs.json"));
     const liveOutput = new LiveOutput();
     let during: string | undefined;
-    const agent = async (_prompt: string, options: ExecOptions) => {
-      options.onOutput?.("PR を読んでいます\n");
+    const agent = async (prompt: string, options: ExecOptions) => {
+      options.onOutput?.(`PR を読んでいます\n${prompt}\n`);
       const [running] = await runStore.list();
       during = liveOutput.last(running.id)?.line;
       if (fails) {

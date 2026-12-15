@@ -89,7 +89,7 @@ describe("runSuggestions", () => {
     deps.liveOutput = liveOutput;
     deps.agent = {
       ask: async (prompt, options) => {
-        options.onOutput?.("考えています\n");
+        options.onOutput?.(`考えています\n${prompt}\n`);
         during = liveOutput.last((await deps.runStore.latestByTask(SUGGEST_TASK_ID))?.id ?? "")?.line;
         return agent.ask(prompt, options);
       },

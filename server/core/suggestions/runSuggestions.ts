@@ -111,7 +111,9 @@ export async function runSuggestions(deps: RunSuggestionsDeps, now: Date): Promi
         runs: projectRuns(project, tasks, projects, runs),
       })),
     );
-    const output = await agent.ask(suggestionPrompt(states), {
+    const prompt = suggestionPrompt(states);
+    liveOutput?.begin(run.id, prompt);
+    const output = await agent.ask(prompt, {
       cwd: codexFolder,
       ...(liveOutput && { onOutput: (text) => liveOutput.append(run.id, text) }),
     });

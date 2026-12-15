@@ -56,6 +56,18 @@ describe("LiveOutput", () => {
     expect(live.last("r1")?.line).toBe("x".repeat(300));
   });
 
+  // codex は受け取った指示文をそのまま書き出すので、指示文の行は途中の出力として扱わないことを検証する
+  it("指示文の行は出さない", () => {
+    const live = new LiveOutput();
+    live.begin("r1", "PR を確認して\n\n  - 人間の判断が必要: RELOQUI_STATUS: needs-review");
+
+    live.append("r1", "user\nPR を確認して\n\n  - 人間の判断が必要: RELOQUI_STATUS: needs-review\n", at(1));
+    expect(live.last("r1")?.line).toBe("user");
+
+    live.append("r1", "PR を読んでいます\n", at(2));
+    expect(live.last("r1")?.line).toBe("PR を読んでいます");
+  });
+
   // 実行ごとに分けて持ち、終わった実行の分だけを消すことを検証する
   it("実行ごとに分けて持ち、消せる", () => {
     const live = new LiveOutput();

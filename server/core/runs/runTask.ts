@@ -50,10 +50,12 @@ export async function runTask(
   try {
     // command は AI を介さないので、記憶を添える相手も、記憶を書く相手もいない
     if (isCommand(task.agent) || !memoryStore) {
+      liveOutput?.begin(run.id, withStatusInstruction(task.prompt));
       const { output, outcome } = await runner.run(task.prompt, options, task);
       await runStore.succeed(run.id, output, new Date(), outcome);
     } else {
       const prompt = withMemory(task.prompt, await memoryStore.read(task.id));
+      liveOutput?.begin(run.id, withStatusInstruction(prompt));
       const { output, outcome } = await runner.run(prompt, options, task);
       // 記憶は本文から除いて保存するので、Inbox にも「進める」に添える前回の結果にも混ざらない
       const { body, memory } = extractMemory(output);

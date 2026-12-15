@@ -184,6 +184,25 @@ describe("createOllamaRunner", () => {
       expect(calls[1].input).toContain("今日の会議は15時から");
     });
 
+    // 先に動かしたコマンドの JSON の符号が、codex に渡る指示文では日本語に戻っていることを検証する
+    it("JSON の出力の符号を日本語に戻して codex に渡す", async () => {
+      const inputs: string[] = [];
+      const runner = createOllamaRunner(
+        dataDir,
+        async (command, _args, input) => {
+          inputs.push(input);
+          return { stdout: command === "slack" ? '{"text":"\\u30e9\\u30a4\\u30d6"}' : "RELOQUI_STATUS: done" };
+        },
+        ollamaWith("gpt-oss:20b"),
+        allowed,
+      );
+
+      await runner.run("要約して", { cwd: "/work" }, task);
+
+      expect(inputs[1]).toContain("ライブ");
+      expect(inputs[1]).not.toContain("\\u30e9");
+    });
+
     // 許可リストにないコマンドは、実行するときにも拒否し、何も動かさないことを検証する
     it("許可リストにないコマンドは拒否し、何も動かさない", async () => {
       const calls: string[] = [];

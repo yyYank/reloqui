@@ -81,6 +81,12 @@ export function FlowDiagram({
                           <span className="activity-project">{projectLabelOf(card.projectId)}</span>
                           <CardStatus card={card} now={now} timeoutMinutes={activity.timeoutMinutes} />
                         </span>
+                        {card.station === "running" && card.lastOutput && (
+                          <span className="live-output">
+                            <code title={card.lastOutput.line}>{card.lastOutput.line}</code>
+                            <span>{`最後の出力から ${elapsedLabel(elapsedMs(card.lastOutput.at, now))}`}</span>
+                          </span>
+                        )}
                       </div>
                     </li>
                   ))}

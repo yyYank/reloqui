@@ -40,6 +40,19 @@ describe("FlowDiagram", () => {
     expect(html).toContain("3分12秒 ／ 30分で打ち切り");
   });
 
+  // 途中の出力がある札にだけ最後の 1 行と届いてからの時間が出て、HTML として解釈されないことを検証する
+  it("途中の出力の最後の 1 行を、文字として出す", () => {
+    const line = "<img src=x onerror=alert(1)> を読んでいます";
+    const html = render({
+      running: [{ ...run("a", "PR の確認"), lastOutput: { line, at: "2026-11-27T09:03:00.000Z" } }, run("b", "同期")],
+    });
+
+    expect(html).toContain("&lt;img src=x onerror=alert(1)&gt; を読んでいます");
+    expect(html).not.toContain("<img");
+    expect(html.match(/最後の出力から 12秒/g)).toHaveLength(1);
+    expect(html.match(/class="live-output"/g)).toHaveLength(1);
+  });
+
   // 空の駅には、空であることを文字で出すことを検証する
   it("空の駅には空であることを文字で出す", () => {
     const html = render({});

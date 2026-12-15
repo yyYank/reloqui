@@ -5,6 +5,8 @@ export type RunningRun = {
   title: string;
   projectId: string | null;
   agent: string | null;
+  // 途中の出力の最後の 1 行と、届いた時刻。途中を読めないランナーには無い
+  lastOutput?: { line: string; at: string };
   startedAt: string;
   // 巡回が始めた実行だけが持つ
   scheduledAt?: string;

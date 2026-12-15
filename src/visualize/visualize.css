@@ -209,6 +209,25 @@
   border-radius: 5px;
 }
 
+/* 途中の出力。長い行は 1 行に省略する */
+.live-output {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.live-output code {
+  display: block;
+  overflow: hidden;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--surface-alt);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .elapsed-ring {
   flex: none;
   width: 34px;

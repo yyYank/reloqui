@@ -35,6 +35,7 @@ import { SettingsPage } from "./settings/SettingsPage";
 import { ActivityPanel } from "./visualize/ActivityPanel";
 import { LiveRunningIndicator } from "./visualize/RunningIndicator";
 import { TodayPanel } from "./visualize/TodayPanel";
+import { useBump } from "./visualize/useBump";
 import { useActivity } from "./visualize/useActivity";
 import { useVisualize } from "./visualize/useVisualize";
 import { VisualizeToggle } from "./visualize/VisualizeToggle";
@@ -145,6 +146,7 @@ function NavLink({
   icon: Icon,
   count,
   alert = false,
+  bump = false,
 }: {
   to: Route;
   current: Route;
@@ -153,12 +155,20 @@ function NavLink({
   count?: number;
   // 失敗の件数のように、人間に気づいてほしい数は赤で出す
   alert?: boolean;
+  // 件数が変わった瞬間に弾ませるか（Visualize がオンのときだけ）
+  bump?: boolean;
 }) {
+  const countRef = useRef<HTMLSpanElement>(null);
+  useBump(countRef, count, bump);
   return (
     <a href={`#/${to}`} className={`nav-item ${to === current ? "active" : ""}`}>
       <Icon size={20} />
       <span>{label}</span>
-      {count !== undefined && <span className={`nav-count ${alert ? "alert" : ""}`}>{count}</span>}
+      {count !== undefined && (
+        <span ref={countRef} className={`nav-count ${alert ? "alert" : ""}`}>
+          {count}
+        </span>
+      )}
     </a>
   );
 }
@@ -240,6 +250,7 @@ export function App() {
                         : undefined
                   }
                   alert={item.route === "failure"}
+                  bump={visualize}
                 />
               </li>
             ))}

@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { RunningRun } from "./activity";
+import type { Activity, RunningRun } from "./activity";
 import { RunningIndicator } from "./RunningIndicator";
 
 const run = (id: string, title: string, projectId: string | null): RunningRun => ({
@@ -12,10 +12,17 @@ const run = (id: string, title: string, projectId: string | null): RunningRun =>
   startedAt: "2026-11-27T09:00:00.000Z",
 });
 
-const render = (running: RunningRun[] | undefined) =>
+const plan = (title: string, hours: number) => ({
+  taskId: title,
+  title,
+  projectId: null,
+  scheduledAt: new Date(2026, 10, 27, hours, 0).toISOString(),
+});
+
+const render = (running: RunningRun[] | undefined, part: Partial<Activity> = {}) =>
   renderToStaticMarkup(
     <RunningIndicator
-      activity={running && { planned: [], queued: [], running, today: [], timeoutMinutes: 30 }}
+      activity={running && { planned: [], queued: [], running, today: [], timeoutMinutes: 30, ...part }}
       now={new Date("2026-11-27T09:03:12.000Z")}
     />,
   );
@@ -53,5 +60,28 @@ describe("RunningIndicator", () => {
 
     expect(html).toContain("確認中");
     expect(html).not.toContain("待機中");
+  });
+
+  // 実行中に、時刻が来て待っているものがあれば、その件数を添えることを検証する
+  it("実行中は、順番待ちの件数を添える", () => {
+    const html = render([run("a", "PR の確認", null)], { queued: [plan("同期", 9), plan("棚卸し", 9)] });
+
+    expect(html).toContain("実行中 3分12秒・順番待ち 2 件");
+  });
+
+  // 待機中は、次に動く予定の時刻と題を出し、予定がもうなければそのことを出すことを検証する
+  it("待機中は、次の予定を出す", () => {
+    expect(render([], { planned: [plan("Slack の棚卸し", 10), plan("夜の確認", 21)] })).toContain(
+      "次は 10:00 Slack の棚卸し",
+    );
+    expect(render([])).toContain("今日の予定は終わりました");
+  });
+
+  // 待機中でも、時刻が来て待っているものがあれば、次の予定より先にそれを出すことを検証する
+  it("待機中に順番待ちがあれば、その件数を出す", () => {
+    const html = render([], { queued: [plan("同期", 9)], planned: [plan("夜の確認", 21)] });
+
+    expect(html).toContain("順番待ち 1 件");
+    expect(html).not.toContain("次は");
   });
 });

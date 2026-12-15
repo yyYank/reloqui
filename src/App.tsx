@@ -25,7 +25,8 @@ import { type ApiInboxEntry, fromApi } from "./inbox/fromApi";
 import { needsReviewCount } from "./inbox/inboxCount";
 import type { InboxItem, InboxKind, InboxStatus } from "./inbox/types";
 import { renderMarkdown } from "./markdown/renderMarkdown";
-import { ALL_PROJECTS, matchesProject, UNCLASSIFIED } from "./projects/projectFilter";
+import { ALL_PROJECTS, matchesProject } from "./projects/projectFilter";
+import { ProjectSwitcher } from "./projects/ProjectSwitcher";
 import { ProjectsPage } from "./projects/ProjectsPage";
 import { parseRoute, type Route } from "./route";
 import { projectLabel } from "./schedules/folderChoice";
@@ -103,33 +104,6 @@ function useSelectedProject(route: Route): {
     }
   };
   return { projects, selectedProject, select };
-}
-
-function ProjectSwitcher({
-  projects,
-  selectedProject,
-  onSelect,
-}: {
-  projects: ProjectChoice[];
-  selectedProject: string;
-  onSelect: (value: string) => void;
-}) {
-  return (
-    <select
-      className="project-switcher"
-      aria-label="Project の切り替え"
-      value={selectedProject}
-      onChange={(e) => onSelect(e.target.value)}
-    >
-      <option value={ALL_PROJECTS}>すべて</option>
-      {projects.map((project) => (
-        <option key={project.id} value={project.id}>
-          {project.name}
-        </option>
-      ))}
-      <option value={UNCLASSIFIED}>未分類</option>
-    </select>
-  );
 }
 
 // Failure の件数は、選んだ Project に関係なく、すべての Project の失敗を数える。画面を移るたびと 30 秒ごとに取り直す

@@ -29,12 +29,19 @@ const stateLabels: Record<HistoryState, string> = {
 export function HistoryPage({
   selectedProject,
   projects,
+  title = "History",
+  emptyMessage = "まだ実行の記録はありません。",
+  include = () => true,
 }: {
   selectedProject: string;
   projects: { id: string; name: string }[];
+  title?: string;
+  emptyMessage?: string;
+  // Failure のように、実行の記録の一部だけを出すときに使う
+  include?: (entry: HistoryEntry) => boolean;
 }) {
   const [allEntries, setEntries] = useState<HistoryEntry[]>();
-  const entries = allEntries?.filter((entry) => matchesProject(entry.projectId, selectedProject));
+  const entries = allEntries?.filter((entry) => include(entry) && matchesProject(entry.projectId, selectedProject));
   const [selectedId, setSelectedId] = useState<string>();
   const now = new Date();
   const selected = entries?.find((entry) => entry.id === selectedId) ?? entries?.[0];
@@ -55,9 +62,9 @@ export function HistoryPage({
     <>
       <section className="inbox-list panel">
         <h1>
-          History <span className="count">{entries?.length ?? 0}</span>
+          {title} <span className="count">{entries?.length ?? 0}</span>
         </h1>
-        {entries?.length === 0 && <p className="muted empty">まだ実行の記録はありません。</p>}
+        {entries?.length === 0 && <p className="muted empty">{emptyMessage}</p>}
         <ul>
           {entries?.map((entry) => (
             <li key={entry.id}>

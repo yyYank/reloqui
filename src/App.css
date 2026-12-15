@@ -169,6 +169,10 @@ p {
   font-size: 15px;
 }
 
+.nav-count.alert {
+  background: #d1242f;
+}
+
 /* ===== Panels ===== */
 .panel {
   overflow-y: auto;

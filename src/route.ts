@@ -1,4 +1,4 @@
-export const routes = ["inbox", "projects", "schedules", "history", "settings"] as const;
+export const routes = ["inbox", "projects", "schedules", "history", "failure", "settings"] as const;
 
 export type Route = (typeof routes)[number];
 

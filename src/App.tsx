@@ -11,11 +11,13 @@ import {
   Play,
   Settings,
   Sun,
+  TriangleAlert,
   User,
   WandSparkles,
 } from "lucide-react";
 import { type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./App.css";
+import { isActiveFailure } from "./failure/failures";
 import { HistoryPage } from "./history/HistoryPage";
 import { archiveUrl, menuPosition, type Point, unarchiveUrl } from "./inbox/contextMenu";
 import { formatInboxTime } from "./inbox/formatInboxTime";
@@ -35,6 +37,7 @@ const navItems: { route: Route; label: string; icon: LucideIcon }[] = [
   { route: "projects", label: "Projects", icon: LayoutPanelLeft },
   { route: "schedules", label: "Schedules", icon: Calendar },
   { route: "history", label: "History", icon: Clock },
+  { route: "failure", label: "Failure", icon: TriangleAlert },
 ];
 
 function useRoute(): Route {
@@ -129,6 +132,22 @@ function ProjectSwitcher({
   );
 }
 
+// Failure の件数は、選んだ Project に関係なく、すべての Project の失敗を数える。画面を移るたびと 30 秒ごとに取り直す
+function useFailureCount(route: Route): number {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    const load = () =>
+      fetch("/api/history")
+        .then((res) => res.json())
+        .then((entries: { state: string; archived: boolean }[]) => setCount(entries.filter(isActiveFailure).length))
+        .catch(() => setCount(0));
+    load();
+    const timer = setInterval(load, 30_000);
+    return () => clearInterval(timer);
+  }, [route]);
+  return count;
+}
+
 async function postJson(url: string, body?: unknown): Promise<boolean> {
   const res = await fetch(url, {
     method: "POST",
@@ -144,18 +163,21 @@ function NavLink({
   label,
   icon: Icon,
   count,
+  alert = false,
 }: {
   to: Route;
   current: Route;
   label: string;
   icon: LucideIcon;
   count?: number;
+  // 失敗の件数のように、人間に気づいてほしい数は赤で出す
+  alert?: boolean;
 }) {
   return (
     <a href={`#/${to}`} className={`nav-item ${to === current ? "active" : ""}`}>
       <Icon size={20} />
       <span>{label}</span>
-      {count !== undefined && <span className="nav-count">{count}</span>}
+      {count !== undefined && <span className={`nav-count ${alert ? "alert" : ""}`}>{count}</span>}
     </a>
   );
 }
@@ -195,6 +217,7 @@ export function App() {
   const route = useRoute();
   const { items, reload } = useInbox(route);
   const { projects, selectedProject, select } = useSelectedProject(route);
+  const failureCount = useFailureCount(route);
   const reviewCount = needsReviewCount(items ?? [], selectedProject);
   const visibleItems = items?.filter((item) => matchesProject(item.projectId, selectedProject));
   // 「すべて」で見ているときは、各行に Project の名前を出す
@@ -224,7 +247,14 @@ export function App() {
                   current={route}
                   label={item.label}
                   icon={item.icon}
-                  count={item.route === "inbox" ? reviewCount : undefined}
+                  count={
+                    item.route === "inbox"
+                      ? reviewCount
+                      : item.route === "failure" && failureCount > 0
+                        ? failureCount
+                        : undefined
+                  }
+                  alert={item.route === "failure"}
                 />
               </li>
             ))}
@@ -236,6 +266,15 @@ export function App() {
       {route === "inbox" && <InboxPage items={visibleItems} reload={reload} projectLabelOf={rowProjectLabel} />}
       {route === "schedules" && <SchedulesPage selectedProject={selectedProject} />}
       {route === "history" && <HistoryPage selectedProject={selectedProject} projects={projects} />}
+      {route === "failure" && (
+        <HistoryPage
+          selectedProject={ALL_PROJECTS}
+          projects={projects}
+          title="Failure"
+          emptyMessage="失敗した実行はありません。"
+          include={isActiveFailure}
+        />
+      )}
       {route === "projects" && <ProjectsPage />}
       {route === "settings" && <SettingsPage />}
     </div>

@@ -9,6 +9,7 @@ describe("parseRoute", () => {
     expect(parseRoute("#/schedules")).toBe("schedules");
     expect(parseRoute("#/history")).toBe("history");
     expect(parseRoute("#/settings")).toBe("settings");
+    expect(parseRoute("#/failure")).toBe("failure");
   });
 
   // ハッシュが空または未知の画面名なら Inbox を表示することを検証する

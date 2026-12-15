@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { csrf } from "hono/csrf";
+import { getActivity } from "./core/activity/activity";
 import { continuationPrompt } from "./core/inbox/continuation";
 import { listHistory } from "./core/history/history";
 import { listInbox, runBody } from "./core/inbox/inbox";
@@ -227,6 +228,9 @@ export function createApp({
   });
 
   app.get("/history", async (c) => c.json(await listHistory(taskStore, runStore, projectStore)));
+
+  // 進行中の様子。画面が数秒ごとに取り直す
+  app.get("/activity", async (c) => c.json(await getActivity({ taskStore, runStore, projectStore })));
 
   app.get("/projects", async (c) => c.json(await listProjects(projectStore, taskStore)));
 

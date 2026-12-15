@@ -821,6 +821,23 @@ describe("app", () => {
     });
   });
 
+  // 進行中の様子を画面に出すための、実行中の実行・今日終わった実行・打ち切りまでの分が返ることを検証する
+  it("GET /api/activity は実行中の実行と今日終わった実行を返す", async () => {
+    const task = await taskStore.create({ title: "棚卸し", prompt: "p", agent: "codex" });
+    const run = await runStore.start(task.id);
+
+    const res = await createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners }).request(
+      "/api/activity",
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      running: [{ id: run.id, title: "棚卸し", projectId: null, agent: "codex", startedAt: run.startedAt }],
+      today: [],
+      timeoutMinutes: 30,
+    });
+  });
+
   // 切り替えで選んだ Project は、一度も選んでいなければ「すべて」で、選んだものはサーバーに保存されて読み直せることを検証する
   it("GET・PUT /api/settings/selected-project で選んだ Project を保存する", async () => {
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });

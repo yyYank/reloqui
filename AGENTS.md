@@ -19,6 +19,7 @@ reloqui で作業するエージェント向けの決めごとです。目指す
   - `runs/agents/`：claude / codex を呼ぶ Agent
   - `runs/sh/`：command ランナーが使う sh の lexer・parser・validator・interpreter
 - `suggestions/`：画面にない、次の一手の提案の仕組み（Inbox と Settings から使う）
+- `activity/`：画面にない、進行中の様子（実行中の実行と今日の実行）をまとめる仕組み（Visualize から使う）
 - 直下に置くのは、どこからも使う `jsonFile.ts` だけ
 
 ## コマンド

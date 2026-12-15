@@ -4,6 +4,7 @@ import { clockLabel } from "./todayBand";
 import { ElapsedRing } from "./ElapsedRing";
 import { elapsedLabel, elapsedMs, ringRatio } from "./elapsed";
 import { cardsOf, type FlowCard, type FlowStation, flowOf } from "./flow";
+import { LiveOutputLine } from "./LiveOutputLine";
 import { stateLabels } from "./stateLabels";
 import { useFlowMotion } from "./useFlowMotion";
 
@@ -83,7 +84,7 @@ export function FlowDiagram({
                         </span>
                         {card.station === "running" && card.lastOutput && (
                           <span className="live-output">
-                            <code title={card.lastOutput.line}>{card.lastOutput.line}</code>
+                            <LiveOutputLine line={card.lastOutput.line} />
                             <span>{`最後の出力から ${elapsedLabel(elapsedMs(card.lastOutput.at, now))}`}</span>
                           </span>
                         )}

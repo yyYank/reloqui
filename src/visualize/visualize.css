@@ -126,6 +126,21 @@
   opacity: 0.25;
 }
 
+/* 線の先の矢印で、流れの向きを示す */
+.flow-pipe {
+  position: relative;
+}
+
+.flow-pipe::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  right: -1px;
+  border: 5px solid transparent;
+  border-right: 0;
+  border-left-color: var(--accent);
+}
+
 .flow-pipe.flowing {
   opacity: 1;
   animation: flow-stream 0.5s linear infinite;
@@ -218,7 +233,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.live-output code {
+.live-output-line {
   display: block;
   overflow: hidden;
   padding: 2px 6px;
@@ -226,6 +241,19 @@
   background: var(--surface-alt);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 入力位置の印を点滅させ、いまも書き出していることを伝える。省略される長い行では、印も隠れる */
+.live-output-line::after {
+  content: "▍";
+  color: var(--accent);
+  animation: live-blink 1s steps(2) infinite;
+}
+
+@keyframes live-blink {
+  50% {
+    opacity: 0;
+  }
 }
 
 .elapsed-ring {
@@ -518,6 +546,7 @@
   .elapsed-ring .orbit,
   .flow-pipe.flowing,
   .band-bar.running,
+  .live-output-line::after,
   .running-indicator-mark.spinning {
     animation: none;
   }

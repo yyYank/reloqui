@@ -11,6 +11,7 @@ describe("fromApi", () => {
       status: "done",
       body: "\n順調です。\n停滞は2件です。",
       canContinue: false,
+      projectId: "p1",
       startedAt: "2026-11-27T08:00:00.000Z",
       finishedAt: "2026-11-27T08:02:00.000Z",
     });
@@ -27,6 +28,7 @@ describe("fromApi", () => {
       sections: [],
       canContinue: false,
       memoryUpdated: false,
+      projectId: "p1",
     });
   });
 
@@ -40,6 +42,7 @@ describe("fromApi", () => {
       body: "見ました",
       canContinue: true,
       memoryUpdated: true,
+      projectId: null,
       startedAt: "2026-11-27T08:00:00.000Z",
       finishedAt: "2026-11-27T08:02:00.000Z",
     });
@@ -58,6 +61,7 @@ describe("fromApi", () => {
       canContinue: true,
       memoryUpdated: true,
       memoryChange: { before: "古い記憶", after: "新しい記憶" },
+      projectId: null,
       startedAt: "2026-11-27T08:00:00.000Z",
       finishedAt: "2026-11-27T08:02:00.000Z",
     });
@@ -74,6 +78,7 @@ describe("fromApi", () => {
       status: "suggestion",
       body: "止まっている",
       canContinue: true,
+      projectId: null,
       startedAt: "2026-11-27T09:01:00.000Z",
       finishedAt: "2026-11-27T09:01:00.000Z",
     });

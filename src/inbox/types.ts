@@ -23,4 +23,6 @@ export type InboxItem = {
   memoryUpdated: boolean;
   // この実行による記憶の前後。履歴から消えたときは持たない
   memoryChange?: { before: string; after: string };
+  // 属する Project。null は未分類
+  projectId: string | null;
 };

@@ -13,6 +13,6 @@ export function folderChoice(cwd: string, folders: ProjectFolder[]): string {
   return index === -1 ? "custom" : String(index);
 }
 
-export function projectLabel(projectId: string | null, projects: ProjectOption[]): string {
+export function projectLabel(projectId: string | null, projects: Pick<ProjectOption, "id" | "name">[]): string {
   return projects.find((project) => project.id === projectId)?.name ?? "未分類";
 }

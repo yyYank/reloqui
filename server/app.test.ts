@@ -110,6 +110,7 @@ describe("app", () => {
         status: "needs-review",
         body: "CLIが異常終了した",
         canContinue: true,
+        projectId: null,
         startedAt: "2026-11-27T08:00:00.000Z",
         finishedAt: "2026-11-27T08:01:00.000Z",
       },
@@ -120,6 +121,7 @@ describe("app", () => {
         status: "done",
         body: "順調です",
         canContinue: true,
+        projectId: null,
         startedAt: "2026-11-26T08:00:00.000Z",
         finishedAt: "2026-11-26T08:02:00.000Z",
       },
@@ -130,6 +132,7 @@ describe("app", () => {
         status: "needs-review",
         body: "モードを指定してください",
         canContinue: true,
+        projectId: null,
         startedAt: "2026-11-25T08:00:00.000Z",
         finishedAt: "2026-11-25T08:01:00.000Z",
       },
@@ -886,6 +889,58 @@ describe("app", () => {
 
     expect(res.status).toBe(200);
     expect((await settingsStore.get()).selectedProject).toBe("unclassified");
+  });
+
+  // Inbox の各項目に属する Project が付き、実行結果はタスクの Project、削除されたタスクと提案を作った実行は未分類、提案はその Project（削除済みなら未分類）になることを検証する
+  it("GET /api/inbox の各項目に属する Project が付く", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const auth = await projectStore.create({ name: "認証基盤", folders: [{ name: "auth", path: dir }] });
+    const hiring = await projectStore.create({ name: "採用", folders: [] });
+    const assigned = await taskStore.create({
+      title: "slack確認",
+      prompt: "p",
+      schedule: "09:00",
+      cwd: "/x",
+      projectId: hiring.id,
+    });
+    const legacy = await taskStore.create({ title: "PR の確認", prompt: "p", schedule: "09:00", cwd: dir });
+    const unclassified = await taskStore.create({
+      title: "git pull",
+      prompt: "p",
+      schedule: "09:00",
+      cwd: dir,
+      projectId: null,
+    });
+    const finish = async (taskId: string, at: string) => {
+      const run = await runStore.start(taskId, new Date(at));
+      await runStore.fail(run.id, "失敗", new Date(at));
+      return run.id;
+    };
+    const assignedRun = await finish(assigned.id, "2026-12-15T00:05:00.000Z");
+    const legacyRun = await finish(legacy.id, "2026-12-15T00:04:00.000Z");
+    const unclassifiedRun = await finish(unclassified.id, "2026-12-15T00:03:00.000Z");
+    const deletedRun = await finish("deleted-task", "2026-12-15T00:02:00.000Z");
+    const suggestRun = await finish(SUGGEST_TASK_ID, "2026-12-15T00:01:00.000Z");
+    const [toAuth, toDeleted] = await suggestionStore.addMany(
+      [
+        { projectId: auth.id, title: "PR #1", reason: "r", prompt: "p" },
+        { projectId: "deleted-project", title: "PR #2", reason: "r", prompt: "p" },
+      ],
+      suggestRun,
+      new Date("2026-12-15T00:00:00.000Z"),
+    );
+
+    const entries = await (await app.request("/api/inbox")).json();
+
+    expect(entries.map((e: { id: string; projectId: unknown }) => [e.id, e.projectId])).toEqual([
+      [assignedRun, hiring.id],
+      [legacyRun, auth.id],
+      [unclassifiedRun, null],
+      [deletedRun, null],
+      [suggestRun, null],
+      [toAuth.id, auth.id],
+      [toDeleted.id, null],
+    ]);
   });
 
   // 設定を読み出して更新でき、正しくない時刻は 400 になることを検証する

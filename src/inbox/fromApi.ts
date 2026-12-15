@@ -9,6 +9,8 @@ export type ApiInboxEntry = {
   canContinue: boolean;
   memoryUpdated?: true;
   memoryChange?: { before: string; after: string };
+  // 属する Project。null は未分類
+  projectId: string | null;
   startedAt: string;
   finishedAt: string;
 };
@@ -27,6 +29,7 @@ export function fromApi(entry: ApiInboxEntry): InboxItem {
     sections: [],
     canContinue: entry.canContinue,
     memoryUpdated: entry.memoryUpdated === true,
+    projectId: entry.projectId ?? null,
     ...(entry.memoryChange && { memoryChange: entry.memoryChange }),
   };
 }

@@ -9,3 +9,14 @@ export function projectIdOf(task: Pick<Task, "projectId" | "cwd">, projects: Pro
   }
   return projects.find((project) => project.folders.some((folder) => folder.path === task.cwd))?.id ?? null;
 }
+
+// 実行が属する Project は、その実行のタスクからたどる。タスクが削除済み（提案を作った実行を含む）なら未分類
+export function runProjectId(taskId: string, tasks: Task[], projects: Project[]): string | null {
+  const task = tasks.find((t) => t.id === taskId);
+  return task ? projectIdOf(task, projects) : null;
+}
+
+// 提案が属する Project。その Project が削除済みなら未分類
+export function suggestionProjectId(projectId: string, projects: Project[]): string | null {
+  return projects.some((project) => project.id === projectId) ? projectId : null;
+}

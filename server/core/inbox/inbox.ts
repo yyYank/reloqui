@@ -1,5 +1,6 @@
 import { outcomeOf, stripStatusLine } from "../runs/outcome";
 import { type JsonProjectStore, projectPath } from "../projects/projectStore";
+import { runProjectId, suggestionProjectId } from "../projects/taskProject";
 import type { JsonRunStore, Run } from "../runs/runStore";
 import { isCommand } from "../runs/commandRunner";
 import type { TaskMemoryStore } from "../schedules/taskMemory";
@@ -23,6 +24,8 @@ export type InboxEntry = {
   memoryUpdated?: true;
   // この実行による記憶の変更。履歴から消えた（元に戻した・古くなった）ときは持たない
   memoryChange?: { before: string; after: string };
+  // 属する Project。null は未分類
+  projectId: string | null;
   startedAt: string;
   finishedAt: string;
 };
@@ -76,6 +79,7 @@ export async function listInbox({
       status: run.status === "succeeded" ? outcomeOf(run) : "needs-review",
       body: runBody(run),
       canContinue: !isCommand(task?.agent),
+      projectId: runProjectId(run.taskId, tasks, projects),
       ...(run.memoryUpdated && { memoryUpdated: true as const }),
       ...(run.memoryUpdated && (await memoryChangeOf(memoryStore, run))),
       startedAt: run.startedAt,
@@ -97,6 +101,7 @@ export async function listInbox({
         project ? `${project.name}（${projectPath(project)}）` : "削除されたプロジェクト",
       ),
       canContinue: true,
+      projectId: suggestionProjectId(suggestion.projectId, projects),
       startedAt: suggestion.createdAt,
       finishedAt: suggestion.createdAt,
     });

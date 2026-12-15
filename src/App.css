@@ -308,6 +308,10 @@ p {
   color: var(--done-text);
 }
 
+.status.project {
+  background: var(--surface-alt);
+}
+
 .status.done {
   background: var(--done-bg);
   color: var(--done-text);

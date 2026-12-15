@@ -20,11 +20,13 @@ import { HistoryPage } from "./history/HistoryPage";
 import { archiveUrl, menuPosition, type Point, unarchiveUrl } from "./inbox/contextMenu";
 import { formatInboxTime } from "./inbox/formatInboxTime";
 import { type ApiInboxEntry, fromApi } from "./inbox/fromApi";
+import { needsReviewCount } from "./inbox/inboxCount";
 import type { InboxItem, InboxKind, InboxStatus } from "./inbox/types";
 import { renderMarkdown } from "./markdown/renderMarkdown";
-import { ALL_PROJECTS, UNCLASSIFIED } from "./projects/projectFilter";
+import { ALL_PROJECTS, matchesProject, UNCLASSIFIED } from "./projects/projectFilter";
 import { ProjectsPage } from "./projects/ProjectsPage";
 import { parseRoute, type Route } from "./route";
+import { projectLabel } from "./schedules/folderChoice";
 import { SchedulesPage } from "./schedules/SchedulesPage";
 import { SettingsPage } from "./settings/SettingsPage";
 
@@ -193,7 +195,11 @@ export function App() {
   const route = useRoute();
   const { items, reload } = useInbox(route);
   const { projects, selectedProject, select } = useSelectedProject(route);
-  const reviewCount = items?.filter((item) => item.status === "needs-review").length ?? 0;
+  const reviewCount = needsReviewCount(items ?? [], selectedProject);
+  const visibleItems = items?.filter((item) => matchesProject(item.projectId, selectedProject));
+  // 「すべて」で見ているときは、各行に Project の名前を出す
+  const rowProjectLabel = (item: InboxItem) =>
+    selectedProject === ALL_PROJECTS ? projectLabel(item.projectId, projects) : undefined;
 
   return (
     <div className="app">
@@ -227,7 +233,7 @@ export function App() {
         <NavLink to="settings" current={route} label="Settings" icon={Settings} />
       </nav>
 
-      {route === "inbox" && <InboxPage items={items} reload={reload} />}
+      {route === "inbox" && <InboxPage items={visibleItems} reload={reload} projectLabelOf={rowProjectLabel} />}
       {route === "schedules" && <SchedulesPage selectedProject={selectedProject} />}
       {route === "history" && <HistoryPage />}
       {route === "projects" && <ProjectsPage />}
@@ -236,7 +242,15 @@ export function App() {
   );
 }
 
-function InboxPage({ items, reload }: { items: InboxItem[] | undefined; reload: () => Promise<void> }) {
+function InboxPage({
+  items,
+  reload,
+  projectLabelOf,
+}: {
+  items: InboxItem[] | undefined;
+  reload: () => Promise<void>;
+  projectLabelOf: (item: InboxItem) => string | undefined;
+}) {
   const [selectedId, setSelectedId] = useState<string>();
   const [menu, setMenu] = useState<{ item: InboxItem; at: Point }>();
   const [error, setError] = useState<string>();
@@ -284,6 +298,7 @@ function InboxPage({ items, reload }: { items: InboxItem[] | undefined; reload: 
             <li key={item.id}>
               <InboxRow
                 item={item}
+                projectLabel={projectLabelOf(item)}
                 now={now}
                 selected={item.id === selected?.id}
                 onSelect={() => setSelectedId(item.id)}
@@ -395,6 +410,7 @@ function InboxContextMenu({ at, onClose, onArchive }: { at: Point; onClose: () =
 
 function InboxRow({
   item,
+  projectLabel,
   now,
   selected,
   onSelect,
@@ -402,6 +418,7 @@ function InboxRow({
   onArchive,
 }: {
   item: InboxItem;
+  projectLabel?: string;
   now: Date;
   selected: boolean;
   onSelect: () => void;
@@ -432,6 +449,7 @@ function InboxRow({
         <span className="inbox-row-excerpt">{item.excerpt}</span>
         <span className="inbox-row-badges">
           <span className={`status ${item.status}`}>{statusLabels[item.status]}</span>
+          {projectLabel && <span className="status project">{projectLabel}</span>}
           {item.memoryUpdated && (
             <span className="status memory">
               <Brain size={12} />

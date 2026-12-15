@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -13,21 +13,29 @@ describe("runSuggestions", () => {
   let dir: string;
   let deps: Parameters<typeof runSuggestions>[0];
   let prompts: string[];
+  let askedIn: (string | undefined)[];
+  let execIn: string[];
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), "reloqui-"));
     prompts = [];
+    askedIn = [];
+    execIn = [];
     deps = {
       settingsStore: new JsonSettingsStore(join(dir, "settings.json")),
       projectStore: new JsonProjectStore(join(dir, "projects.json")),
       taskStore: new JsonTaskStore(join(dir, "tasks.json")),
       runStore: new JsonRunStore(join(dir, "runs.json")),
       suggestionStore: new JsonSuggestionStore(join(dir, "suggestions.json")),
-      exec: async () => ({ stdout: "#12 検索の改善" }),
+      exec: async (_command, _args, _input, options) => {
+        execIn.push(options.cwd ?? "");
+        return { stdout: `#12 検索の改善（${options.cwd}）` };
+      },
       agent: {
-        ask: async (prompt) => {
+        ask: async (prompt, options) => {
           prompts.push(prompt);
-          return '```json\n[{"projectId":"PROJECT","title":"PR #12 をレビュー","reason":"止まっている","prompt":"レビューして"}]\n```';
+          askedIn.push(options.cwd);
+          return '```json\n[{"projectId":"PROJECT","cwd":"CWD","title":"PR #12 をレビュー","reason":"止まっている","prompt":"レビューして"}]\n```';
         },
       },
       logError: () => {},
@@ -42,7 +50,10 @@ describe("runSuggestions", () => {
   it("提案の時刻を過ぎたら1日1回提案を作る", async () => {
     const project = await deps.projectStore.create({ name: "reloqui", folders: [{ name: "reloqui", path: dir }] });
     const agent = deps.agent;
-    deps.agent = { ask: async (prompt, options) => (await agent.ask(prompt, options)).replace("PROJECT", project.id) };
+    deps.agent = {
+      ask: async (prompt, options) =>
+        (await agent.ask(prompt, options)).replace("PROJECT", project.id).replace("CWD", dir),
+    };
 
     await runSuggestions(deps, new Date(2026, 10, 27, 9, 30));
     await runSuggestions(deps, new Date(2026, 10, 27, 9, 31));
@@ -52,7 +63,7 @@ describe("runSuggestions", () => {
     const run = await deps.runStore.latestByTask(SUGGEST_TASK_ID);
     expect(run).toMatchObject({ status: "succeeded" });
     expect(await deps.suggestionStore.list()).toEqual([
-      expect.objectContaining({ runId: run?.id, projectId: project.id, title: "PR #12 をレビュー" }),
+      expect.objectContaining({ runId: run?.id, projectId: project.id, cwd: dir, title: "PR #12 をレビュー" }),
     ]);
   });
 
@@ -68,9 +79,19 @@ describe("runSuggestions", () => {
 
   // 手元のモデルで扱った内容を外の AI に渡さないよう、ollama の実行は失敗しても提案の材料に入れないことを検証する
   it("ollama の実行は提案の材料に入れない", async () => {
-    await deps.projectStore.create({ name: "reloqui", folders: [{ name: "reloqui", path: dir }] });
-    const codexTask = await deps.taskStore.create({ title: "PRの確認", prompt: "確認して", agent: "codex" });
-    const ollamaTask = await deps.taskStore.create({ title: "Slackの確認", prompt: "確認して", agent: "ollama" });
+    const project = await deps.projectStore.create({ name: "reloqui", folders: [{ name: "reloqui", path: dir }] });
+    const codexTask = await deps.taskStore.create({
+      title: "PRの確認",
+      prompt: "確認して",
+      agent: "codex",
+      projectId: project.id,
+    });
+    const ollamaTask = await deps.taskStore.create({
+      title: "Slackの確認",
+      prompt: "確認して",
+      agent: "ollama",
+      projectId: project.id,
+    });
     const codexRun = await deps.runStore.start(codexTask.id);
     await deps.runStore.fail(codexRun.id, "gh が止まった");
     const ollamaRun = await deps.runStore.start(ollamaTask.id);
@@ -94,6 +115,86 @@ describe("runSuggestions", () => {
     await runSuggestions(deps, new Date(2026, 10, 27, 9, 30));
 
     expect(prompts[0]).not.toContain("090-0000-0000");
+  });
+
+  // フォルダを 2 個持つ Project では、2 個のフォルダそれぞれで git / gh を読み、指示文に両方の状態が入ることを検証する
+  it("Project のフォルダごとに状態を読む", async () => {
+    const apps = join(dir, "apps");
+    const api = join(dir, "api");
+    await mkdir(apps);
+    await mkdir(api);
+    await deps.projectStore.create({
+      name: "xxx 開発",
+      folders: [
+        { name: "apps", path: apps },
+        { name: "api", path: api },
+      ],
+    });
+
+    await runSuggestions(deps, new Date(2026, 10, 27, 9, 30));
+
+    expect([...new Set(execIn)]).toEqual([apps, api]);
+    expect(prompts[0]).toContain(`#12 検索の改善（${apps}）`);
+    expect(prompts[0]).toContain(`#12 検索の改善（${api}）`);
+  });
+
+  // フォルダのない Project でも、属するタスクの作業フォルダと実行の記録（成功を含む）を材料にし、codex はそのフォルダで動くことを検証する
+  it("フォルダのない Project はタスクの作業フォルダと実行の記録を材料にする", async () => {
+    const project = await deps.projectStore.create({ name: "採用", folders: [] });
+    const task = await deps.taskStore.create({
+      title: "slack確認",
+      prompt: "確認して",
+      agent: "codex",
+      schedule: "09:00",
+      cwd: dir,
+      projectId: project.id,
+    });
+    const run = await deps.runStore.start(task.id);
+    await deps.runStore.succeed(run.id, "応募が 3 件届いています\nRELOQUI_STATUS: done");
+    const agent = deps.agent;
+    deps.agent = {
+      ask: async (prompt, options) =>
+        (await agent.ask(prompt, options)).replace("PROJECT", project.id).replace("CWD", dir),
+    };
+
+    await runSuggestions(deps, new Date(2026, 10, 27, 9, 30));
+
+    expect(execIn).toContain(dir);
+    expect(prompts[0]).toContain("slack確認");
+    expect(prompts[0]).toContain("応募が 3 件届いています");
+    expect(askedIn).toEqual([dir]);
+    expect(await deps.suggestionStore.list()).toEqual([expect.objectContaining({ projectId: project.id, cwd: dir })]);
+  });
+
+  // 実行の記録は Project ごとに分けて入れ、どの Project にも属さない実行は入れないことを検証する
+  it("実行の記録を Project ごとに分けて入れる", async () => {
+    const auth = await deps.projectStore.create({ name: "認証基盤", folders: [{ name: "auth", path: dir }] });
+    const hiring = await deps.projectStore.create({ name: "採用", folders: [] });
+    const failWith = async (title: string, projectId: string | null, error: string) => {
+      const task = await deps.taskStore.create({ title, prompt: "p", agent: "codex", projectId });
+      const run = await deps.runStore.start(task.id);
+      await deps.runStore.fail(run.id, error);
+    };
+    await failWith("PR の確認", auth.id, "認証のエラー");
+    await failWith("slack確認", hiring.id, "採用のエラー");
+    await failWith("git pull", null, "未分類のエラー");
+
+    await runSuggestions(deps, new Date(2026, 10, 27, 9, 30));
+
+    const [authPart, hiringPart] = prompts[0].split("## 採用");
+    expect(authPart).toContain("認証のエラー");
+    expect(authPart).not.toContain("採用のエラー");
+    expect(hiringPart).toContain("採用のエラー");
+    expect(prompts[0]).not.toContain("未分類のエラー");
+  });
+
+  // どの Project にも動かせるフォルダがない（フォルダもタスクの作業フォルダもない）ときは、codex を動かせないので作らないことを検証する
+  it("動かせるフォルダがどこにもないときは作らない", async () => {
+    await deps.projectStore.create({ name: "採用", folders: [] });
+
+    await runSuggestions(deps, new Date(2026, 10, 27, 9, 30));
+
+    expect(prompts).toEqual([]);
   });
 
   // エージェントが失敗したら、失敗として記録してログに出すことを検証する

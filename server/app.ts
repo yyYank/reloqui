@@ -293,12 +293,17 @@ export function createApp({
     if (!suggestion || !project) {
       return c.json({ error: "not found" }, 404);
     }
+    // cwd を持たせる前に作った提案は、プロジェクトの最初のフォルダで動かす
+    const cwd = suggestion.cwd ?? projectPath(project);
+    if (cwd === "") {
+      return c.json({ error: "動かすフォルダがありません" }, 400);
+    }
     const instruction = await readInstruction(c.req);
     const task = await taskStore.create({
       title: suggestion.title,
       prompt: suggestion.prompt,
       agent: "codex",
-      cwd: projectPath(project),
+      cwd,
       projectId: project.id,
     });
     await suggestionStore.update(suggestion.id, { archivedAt: new Date().toISOString(), acceptedTaskId: task.id });

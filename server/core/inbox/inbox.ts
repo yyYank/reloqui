@@ -98,7 +98,7 @@ export async function listInbox({
       status: "suggestion",
       body: suggestionBody(
         suggestion,
-        project ? `${project.name}（${projectPath(project)}）` : "削除されたプロジェクト",
+        project ? `${project.name}（${suggestion.cwd ?? projectPath(project)}）` : "削除されたプロジェクト",
       ),
       canContinue: true,
       projectId: suggestionProjectId(suggestion.projectId, projects),

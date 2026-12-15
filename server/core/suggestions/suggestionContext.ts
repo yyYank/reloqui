@@ -1,9 +1,11 @@
 import type { Exec } from "../runs/exec";
-import { type Project, projectPath } from "../projects/projectStore";
+import type { Project } from "../projects/projectStore";
 
+// Project ごとの材料。フォルダ（Project のフォルダと、属するタスクの作業フォルダ）の状態と、属するタスクの最近の実行
 export type ProjectState = {
   project: Project;
-  sections: { label: string; text: string }[];
+  folders: FolderState[];
+  runs: RecentRun[];
 };
 
 export type RecentRun = { title: string; state: string; body: string };
@@ -36,33 +38,39 @@ const stateCommands: { label: string; command: string; args: string[] }[] = [
 const commandTimeoutMs = 60_000;
 const maxBodyLength = 2_000;
 
-export async function collectProjectState(project: Project, exec: Exec): Promise<ProjectState> {
-  const sections: ProjectState["sections"] = [];
+export type FolderState = { path: string; sections: { label: string; text: string }[] };
+
+export async function collectFolderState(path: string, exec: Exec): Promise<FolderState> {
+  const sections: FolderState["sections"] = [];
   for (const { label, command, args } of stateCommands) {
     try {
-      const { stdout } = await exec(command, args, "", { cwd: projectPath(project), timeoutMs: commandTimeoutMs });
+      const { stdout } = await exec(command, args, "", { cwd: path, timeoutMs: commandTimeoutMs });
       sections.push({ label, text: stdout.trim() });
     } catch (error) {
       sections.push({ label, text: `取得できませんでした: ${error instanceof Error ? error.message : String(error)}` });
     }
   }
-  return { project, sections };
+  return { path, sections };
 }
 
-export function suggestionPrompt(states: ProjectState[], recentRuns: RecentRun[]): string {
+export function suggestionPrompt(states: ProjectState[]): string {
   const projects = states
-    .map(({ project, sections }) =>
+    .map(({ project, folders, runs }) =>
       [
         `## ${project.name}`,
         `projectId: ${project.id}`,
-        `path: ${projectPath(project)}`,
-        ...sections.map(({ label, text }) => `### ${label}\n${text || "(なし)"}`),
+        `動かせるフォルダ: ${folders.map((folder) => folder.path).join(", ") || "(なし)"}`,
+        ...folders.map(({ path, sections }) =>
+          [`### フォルダ ${path}`, ...sections.map(({ label, text }) => `#### ${label}\n${text || "(なし)"}`)].join(
+            "\n",
+          ),
+        ),
+        `### 最近の実行`,
+        runs.map(({ title, state, body }) => `- ${title}（${state}）\n${body.slice(0, maxBodyLength)}`).join("\n") ||
+          "(なし)",
       ].join("\n"),
     )
     .join("\n\n");
-  const runs = recentRuns
-    .map(({ title, state, body }) => `- ${title}（${state}）\n${body.slice(0, maxBodyLength)}`)
-    .join("\n");
 
   return `あなたは reloqui の提案係です。人間が次に頼むべき仕事を見つけて提案してください。
 これは提案だけの依頼です。ファイルや外部サービス（GitHub、Notion など）は一切変更せず、コマンドも実行しないでください。
@@ -70,15 +78,13 @@ export function suggestionPrompt(states: ProjectState[], recentRuns: RecentRun[]
 # プロジェクトの状態
 ${projects || "(登録されたプロジェクトはありません)"}
 
-# 最近の実行（失敗・要確認を含む）
-${runs || "(なし)"}
-
 # 出力の形
 - 止まっているPR、失敗した実行の立て直し、放置されたIssue など、人間が次のプロンプトを考えなくて済む提案を、重要な順に最大5件にしてください。
 - 提案することがなければ空の配列にしてください。
 - 出力の最後に、次の形の \`\`\`json ブロックを1つだけ書いてください。prompt はそのまま別のエージェントに渡して実行できる指示文にしてください。
+- cwd には、その提案を実行するフォルダを、そのプロジェクトの「動かせるフォルダ」から1つ選んで書いてください。
 
 \`\`\`json
-[{ "projectId": "上の projectId", "title": "短い見出し", "reason": "なぜ今これをやるべきか", "prompt": "実行する指示文" }]
+[{ "projectId": "上の projectId", "cwd": "上の動かせるフォルダのどれか", "title": "短い見出し", "reason": "なぜ今これをやるべきか", "prompt": "実行する指示文" }]
 \`\`\``;
 }

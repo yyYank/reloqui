@@ -977,6 +977,39 @@ describe("app", () => {
     ]);
   });
 
+  // 提案の「進める」は、提案が持つ動かすフォルダ（cwd）で実行し、Inbox の本文にもそのフォルダを出すことを検証する
+  it("POST /api/suggestions/:id/accept は提案の cwd で動かす", async () => {
+    const other = join(dir, "api");
+    await mkdir(other);
+    const cwds: (string | undefined)[] = [];
+    runners.codex = createAgentRunner({
+      ask: async (_prompt, options) => {
+        cwds.push(options.cwd);
+        return "ok\nRELOQUI_STATUS: done";
+      },
+    });
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const project = await projectStore.create({
+      name: "xxx 開発",
+      folders: [
+        { name: "apps", path: dir },
+        { name: "api", path: other },
+      ],
+    });
+    const [suggestion] = await suggestionStore.addMany(
+      [{ projectId: project.id, cwd: other, title: "依存の更新", reason: "古い", prompt: "更新して" }],
+      "run-0",
+    );
+
+    const inbox = await (await app.request("/api/inbox")).json();
+    expect(inbox[0].body).toContain(`xxx 開発（${other}）`);
+    expect((await app.request(`/api/suggestions/${suggestion.id}/accept`, { method: "POST" })).status).toBe(202);
+
+    const accepted = await suggestionStore.get(suggestion.id);
+    expect(await taskStore.get(accepted?.acceptedTaskId ?? "")).toMatchObject({ cwd: other });
+    await vi.waitFor(() => expect(cwds).toEqual([other]));
+  });
+
   // 設定を読み出して更新でき、正しくない時刻は 400 になることを検証する
   it("GET・PUT /api/settings で次の一手の提案の設定を変える", async () => {
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });

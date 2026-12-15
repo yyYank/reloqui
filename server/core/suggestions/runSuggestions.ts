@@ -2,11 +2,12 @@ import type { Agent } from "../runs/agents/agent";
 import type { Exec } from "../runs/exec";
 import { runBody } from "../inbox/inbox";
 import { outcomeOf } from "../runs/outcome";
-import { type JsonProjectStore, projectPath } from "../projects/projectStore";
+import type { JsonProjectStore, Project } from "../projects/projectStore";
+import { projectIdOf } from "../projects/taskProject";
 import type { JsonRunStore, Run } from "../runs/runStore";
 import { isDue } from "../schedules/schedule";
 import type { JsonSettingsStore } from "../settings/settingsStore";
-import { collectProjectState, type RecentRun, suggestionPrompt } from "./suggestionContext";
+import { collectFolderState, type RecentRun, suggestionPrompt } from "./suggestionContext";
 import { type JsonSuggestionStore, SUGGEST_TASK_ID } from "./suggestionStore";
 import { parseSuggestions } from "./suggestions";
 import type { JsonTaskStore, Task } from "../schedules/taskStore";
@@ -26,38 +27,51 @@ export type RunSuggestionsDeps = {
   logError?: (message: string) => void;
 };
 
-function needsAttention(run: Run): boolean {
-  if (run.taskId === SUGGEST_TASK_ID || run.archivedAt) {
-    return false;
-  }
-  return run.status === "failed" || (run.status === "succeeded" && outcomeOf(run) === "needs-review");
-}
-
 // 提案は外の AI（codex）が作るので、手元のモデル（ollama）で扱った内容は渡さない。
 // 削除したタスクの実行は ollama だったかどうか分からないので、これも渡さない
 function canShareOutside(task: Task | undefined): task is Task {
   return task !== undefined && task.agent !== "ollama";
 }
 
-async function recentRuns({ taskStore, runStore }: RunSuggestionsDeps): Promise<RecentRun[]> {
-  const tasks = await taskStore.list();
-  return (await runStore.list())
-    .filter(needsAttention)
+function stateLabel(run: Run): string {
+  if (run.status === "failed") {
+    return "失敗";
+  }
+  return outcomeOf(run) === "done" ? "完了" : "要確認";
+}
+
+// Project で動かせるフォルダ。Project のフォルダと、属するタスクの作業フォルダ（登録時に実在を確かめている）
+function workFolders(project: Project, tasks: Task[], projects: Project[]): string[] {
+  const taskFolders = tasks
+    .filter((task) => task.cwd && projectIdOf(task, projects) === project.id)
+    .map((task) => task.cwd as string);
+  return [...new Set([...project.folders.map((folder) => folder.path), ...taskFolders])];
+}
+
+// Project に属するタスクの、終わった実行（成功を含む）を新しい順に maxRecentRuns 件
+function projectRuns(project: Project, tasks: Task[], projects: Project[], runs: Run[]): RecentRun[] {
+  return runs
+    .filter((run) => run.status !== "running" && run.taskId !== SUGGEST_TASK_ID)
     .flatMap((run) => {
       const task = tasks.find((t) => t.id === run.taskId);
-      return canShareOutside(task) ? [{ run, task }] : [];
+      return canShareOutside(task) && projectIdOf(task, projects) === project.id ? [{ run, task }] : [];
     })
-    .slice(-maxRecentRuns)
-    .reverse()
-    .map(({ run, task }) => ({
-      title: task.title,
-      state: run.status === "failed" ? "失敗" : "要確認",
-      body: runBody(run),
-    }));
+    .sort((a, b) => b.run.startedAt.localeCompare(a.run.startedAt))
+    .slice(0, maxRecentRuns)
+    .map(({ run, task }) => ({ title: task.title, state: stateLabel(run), body: runBody(run) }));
 }
 
 export async function runSuggestions(deps: RunSuggestionsDeps, now: Date): Promise<void> {
-  const { settingsStore, projectStore, runStore, suggestionStore, exec, agent, logError = console.error } = deps;
+  const {
+    settingsStore,
+    projectStore,
+    taskStore,
+    runStore,
+    suggestionStore,
+    exec,
+    agent,
+    logError = console.error,
+  } = deps;
   const { suggestions } = await settingsStore.get();
   const projects = await projectStore.list();
   if (!suggestions.enabled || projects.length === 0) {
@@ -69,13 +83,33 @@ export async function runSuggestions(deps: RunSuggestionsDeps, now: Date): Promi
     return;
   }
 
+  const tasks = await taskStore.list();
+  const targets = projects.map((project) => ({ project, folders: workFolders(project, tasks, projects) }));
+  // codex は信頼されたフォルダ（git リポジトリ）でないと動かないので、動かせるフォルダがどこにもなければ作らない
+  const codexFolder = targets.flatMap((target) => target.folders)[0];
+  if (codexFolder === undefined) {
+    return;
+  }
+
   const run = await runStore.start(SUGGEST_TASK_ID, now);
   try {
-    const states = await Promise.all(projects.map((project) => collectProjectState(project, exec)));
-    // codex は信頼されたフォルダ（git リポジトリ）でないと動かないので、最初のプロジェクトで動かす
-    const output = await agent.ask(suggestionPrompt(states, await recentRuns(deps)), { cwd: projectPath(projects[0]) });
+    const runs = await runStore.list();
+    const states = await Promise.all(
+      targets.map(async ({ project, folders }) => ({
+        project,
+        folders: await Promise.all(folders.map((folder) => collectFolderState(folder, exec))),
+        runs: projectRuns(project, tasks, projects, runs),
+      })),
+    );
+    const output = await agent.ask(suggestionPrompt(states), { cwd: codexFolder });
     await runStore.succeed(run.id, output);
-    await suggestionStore.addMany(parseSuggestions(output, projects), run.id);
+    await suggestionStore.addMany(
+      parseSuggestions(
+        output,
+        targets.map(({ project, folders }) => ({ projectId: project.id, folders })),
+      ),
+      run.id,
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     logError(`[reloqui] 次の一手の提案に失敗しました (run ${run.id})\n${message}`);

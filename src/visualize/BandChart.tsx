@@ -1,12 +1,6 @@
 import type { Activity } from "./activity";
+import { stateLabels } from "./stateLabels";
 import { type BandBar, clockLabel, todayBand } from "./todayBand";
-
-const stateLabels: Record<BandBar["state"], string> = {
-  running: "実行中",
-  done: "完了",
-  "needs-review": "要確認",
-  failed: "失敗",
-};
 
 function barLabel({ state, startedAt, endedAt }: BandBar): string {
   return `${stateLabels[state]} ${clockLabel(startedAt)}〜${state === "running" ? "" : clockLabel(endedAt)}`;

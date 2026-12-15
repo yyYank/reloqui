@@ -15,7 +15,7 @@ const run = (id: string, title: string, projectId: string | null): RunningRun =>
 const render = (running: RunningRun[] | undefined) =>
   renderToStaticMarkup(
     <RunningIndicator
-      activity={running && { running, today: [], timeoutMinutes: 30 }}
+      activity={running && { planned: [], queued: [], running, today: [], timeoutMinutes: 30 }}
       now={new Date("2026-11-27T09:03:12.000Z")}
     />,
   );

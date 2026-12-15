@@ -20,7 +20,12 @@ export type FinishedRun = {
   finishedAt: string;
 };
 
+// 今日これから動く、または時刻が来て順番を待っている定期実行
+export type PlannedRun = { taskId: string; title: string; projectId: string | null; scheduledAt: string };
+
 export type Activity = {
+  planned: PlannedRun[];
+  queued: PlannedRun[];
   running: RunningRun[];
   today: FinishedRun[];
   timeoutMinutes: number;

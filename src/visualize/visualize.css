@@ -57,14 +57,9 @@
 
 .activity-panel {
   grid-column: 2 / -1;
-  padding: 16px;
+  padding: 12px;
 }
 
-.activity-panel h2 {
-  margin-bottom: 10px;
-}
-
-.activity-panel h2,
 .today-panel h2 {
   color: var(--text-muted);
   font-size: 14px;
@@ -75,10 +70,99 @@
   font-size: 15px;
 }
 
-.running-cards {
+/* 流れの図。幅が足りないときは横に動かす */
+.flow-scroll {
+  overflow-x: auto;
+}
+
+.flow {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 10px;
+  grid-template-columns: 1fr 26px 1fr 26px 1.4fr 26px 1.2fr;
+  min-width: 880px;
+}
+
+.flow-station {
+  min-width: 0;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--surface-alt);
+}
+
+.flow-station.running {
+  background: var(--accent-soft);
+}
+
+.flow-station h3 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.flow-station.running h3 {
+  color: var(--accent);
+}
+
+.flow-station p {
+  padding: 4px 2px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.flow-station ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+
+/* 駅のあいだの線。先へ流れるものがあるあいだ、粒を流す */
+.flow-pipe {
+  height: 2px;
+  margin-top: 46px;
+  background-image: linear-gradient(90deg, var(--accent) 0 55%, transparent 55% 100%);
+  background-size: 10px 2px;
+  opacity: 0.25;
+}
+
+.flow-pipe.flowing {
+  opacity: 1;
+  animation: flow-stream 0.5s linear infinite;
+}
+
+@keyframes flow-stream {
+  to {
+    background-position: 10px 0;
+  }
+}
+
+.activity-card.planned {
+  border: 1px dashed var(--accent-border);
+  background: transparent;
+}
+
+.activity-card.queued {
+  border-color: #b07a14;
+  background: #fdf1dc;
+}
+
+.flow-wait {
+  color: #8a5d0a;
+  font-weight: 600;
+}
+
+.flow-result {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--review-bg);
+  color: var(--review-text);
+  font-weight: 600;
+}
+
+.flow-result.done {
+  background: var(--done-bg);
+  color: var(--done-text);
 }
 
 .activity-card {
@@ -86,11 +170,11 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 5px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .activity-card.running {
@@ -115,7 +199,7 @@
   align-items: center;
   gap: 2px 8px;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -255,6 +339,13 @@
   overflow-y: auto;
 }
 
+/* 背の低い画面では帯を 3 行ぶんにして、一覧の高さを残す */
+@media (max-height: 1000px) {
+  .band-scroll {
+    max-height: 78px;
+  }
+}
+
 .band-rows {
   position: relative;
 }
@@ -365,6 +456,7 @@
 /* 「視差効果を減らす」を選んでいる人には動きを止め、文字と色だけで伝える */
 @media (prefers-reduced-motion: reduce) {
   .elapsed-ring .orbit,
+  .flow-pipe.flowing,
   .running-indicator-mark.spinning {
     animation: none;
   }

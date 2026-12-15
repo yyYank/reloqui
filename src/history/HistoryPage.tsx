@@ -1,6 +1,8 @@
 import { Clock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { renderMarkdown } from "../markdown/renderMarkdown";
+import { ALL_PROJECTS, matchesProject } from "../projects/projectFilter";
+import { projectLabel } from "../schedules/folderChoice";
 import { runTimeLabel } from "./runTimeLabel";
 
 type HistoryState = "running" | "done" | "needs-review" | "failed";
@@ -11,6 +13,8 @@ type HistoryEntry = {
   state: HistoryState;
   archived: boolean;
   body: string;
+  // 属する Project。null は未分類
+  projectId: string | null;
   startedAt: string;
   finishedAt?: string;
 };
@@ -22,8 +26,15 @@ const stateLabels: Record<HistoryState, string> = {
   failed: "失敗",
 };
 
-export function HistoryPage() {
-  const [entries, setEntries] = useState<HistoryEntry[]>();
+export function HistoryPage({
+  selectedProject,
+  projects,
+}: {
+  selectedProject: string;
+  projects: { id: string; name: string }[];
+}) {
+  const [allEntries, setEntries] = useState<HistoryEntry[]>();
+  const entries = allEntries?.filter((entry) => matchesProject(entry.projectId, selectedProject));
   const [selectedId, setSelectedId] = useState<string>();
   const now = new Date();
   const selected = entries?.find((entry) => entry.id === selectedId) ?? entries?.[0];
@@ -66,6 +77,9 @@ export function HistoryPage() {
                   <span className="badges">
                     <span className={`status ${entry.state}`}>{stateLabels[entry.state]}</span>
                     {entry.archived && <span className="status archived">アーカイブ済み</span>}
+                    {selectedProject === ALL_PROJECTS && (
+                      <span className="status project">{projectLabel(entry.projectId, projects)}</span>
+                    )}
                   </span>
                 </span>
               </button>

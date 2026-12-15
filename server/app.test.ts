@@ -491,6 +491,7 @@ describe("app", () => {
         state: "running",
         archived: false,
         body: "",
+        projectId: null,
         startedAt: "2026-11-27T08:00:00.000Z",
       },
       {
@@ -499,6 +500,7 @@ describe("app", () => {
         state: "failed",
         archived: false,
         body: "タイムアウトしました（30分）",
+        projectId: null,
         startedAt: "2026-11-26T08:00:00.000Z",
         finishedAt: "2026-11-26T08:30:00.000Z",
       },
@@ -508,6 +510,7 @@ describe("app", () => {
         state: "done",
         archived: true,
         body: "同期しました",
+        projectId: null,
         startedAt: "2026-11-25T08:00:00.000Z",
         finishedAt: "2026-11-25T08:02:00.000Z",
       },
@@ -940,6 +943,37 @@ describe("app", () => {
       [suggestRun, null],
       [toAuth.id, auth.id],
       [toDeleted.id, null],
+    ]);
+  });
+
+  // History の各項目に属する Project が付き、実行中・アーカイブ済みも含め、削除されたタスクと提案を作った実行は未分類になることを検証する
+  it("GET /api/history の各項目に属する Project が付く", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const auth = await projectStore.create({ name: "認証基盤", folders: [{ name: "auth", path: dir }] });
+    const assigned = await taskStore.create({
+      title: "PR",
+      prompt: "p",
+      schedule: "09:00",
+      cwd: "/x",
+      projectId: auth.id,
+    });
+    const legacy = await taskStore.create({ title: "依存", prompt: "p", schedule: "09:00", cwd: dir });
+    const running = await runStore.start(assigned.id, new Date("2026-12-15T00:05:00.000Z"));
+    const archived = await runStore.start(legacy.id, new Date("2026-12-15T00:04:00.000Z"));
+    await runStore.succeed(archived.id, "ok", new Date("2026-12-15T00:04:30.000Z"));
+    await runStore.archive(archived.id);
+    const deleted = await runStore.start("deleted-task", new Date("2026-12-15T00:03:00.000Z"));
+    await runStore.fail(deleted.id, "失敗", new Date("2026-12-15T00:03:30.000Z"));
+    const suggest = await runStore.start(SUGGEST_TASK_ID, new Date("2026-12-15T00:02:00.000Z"));
+    await runStore.succeed(suggest.id, "提案", new Date("2026-12-15T00:02:30.000Z"));
+
+    const entries = await (await app.request("/api/history")).json();
+
+    expect(entries.map((e: { id: string; projectId: unknown }) => [e.id, e.projectId])).toEqual([
+      [running.id, auth.id],
+      [archived.id, auth.id],
+      [deleted.id, null],
+      [suggest.id, null],
     ]);
   });
 

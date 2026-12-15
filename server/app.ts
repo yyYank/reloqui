@@ -226,7 +226,7 @@ export function createApp({
     return c.body(null, 202);
   });
 
-  app.get("/history", async (c) => c.json(await listHistory(taskStore, runStore)));
+  app.get("/history", async (c) => c.json(await listHistory(taskStore, runStore, projectStore)));
 
   app.get("/projects", async (c) => c.json(await listProjects(projectStore, taskStore)));
 

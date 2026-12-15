@@ -235,7 +235,7 @@ export function App() {
 
       {route === "inbox" && <InboxPage items={visibleItems} reload={reload} projectLabelOf={rowProjectLabel} />}
       {route === "schedules" && <SchedulesPage selectedProject={selectedProject} />}
-      {route === "history" && <HistoryPage />}
+      {route === "history" && <HistoryPage selectedProject={selectedProject} projects={projects} />}
       {route === "projects" && <ProjectsPage />}
       {route === "settings" && <SettingsPage />}
     </div>

@@ -1,6 +1,8 @@
 import { runBody } from "../inbox/inbox";
 import { outcomeOf } from "../runs/outcome";
 import type { JsonRunStore, Run } from "../runs/runStore";
+import type { JsonProjectStore } from "../projects/projectStore";
+import { runProjectId } from "../projects/taskProject";
 import type { JsonTaskStore } from "../schedules/taskStore";
 
 export type HistoryState = "running" | "done" | "needs-review" | "failed";
@@ -11,6 +13,8 @@ export type HistoryEntry = {
   state: HistoryState;
   archived: boolean;
   body: string;
+  // 属する Project。null は未分類（Inbox と同じく、実行のタスクからたどる）
+  projectId: string | null;
   startedAt: string;
   finishedAt?: string;
 };
@@ -23,8 +27,13 @@ function stateOf(run: Run): HistoryState {
 }
 
 // Inbox と違い、アーカイブ済みや実行中も含めたすべての実行を返す
-export async function listHistory(taskStore: JsonTaskStore, runStore: JsonRunStore): Promise<HistoryEntry[]> {
+export async function listHistory(
+  taskStore: JsonTaskStore,
+  runStore: JsonRunStore,
+  projectStore: JsonProjectStore,
+): Promise<HistoryEntry[]> {
   const tasks = await taskStore.list();
+  const projects = await projectStore.list();
   const entries = (await runStore.list()).map(
     (run): HistoryEntry => ({
       id: run.id,
@@ -32,6 +41,7 @@ export async function listHistory(taskStore: JsonTaskStore, runStore: JsonRunSto
       state: stateOf(run),
       archived: run.archivedAt !== undefined,
       body: run.status === "running" ? "" : runBody(run),
+      projectId: runProjectId(run.taskId, tasks, projects),
       startedAt: run.startedAt,
       ...(run.finishedAt && { finishedAt: run.finishedAt }),
     }),

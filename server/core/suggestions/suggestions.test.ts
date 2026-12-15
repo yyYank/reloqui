@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseSuggestions } from "./suggestions";
 
 describe("parseSuggestions", () => {
-  const projects = [{ id: "p1", name: "reloqui", path: "/work/reloqui" }];
+  const projects = [{ id: "p1", name: "reloqui", folders: [{ name: "reloqui", path: "/work/reloqui" }] }];
 
   // 出力の最後の json ブロックから、登録済みプロジェクトへの提案だけを取り出すことを検証する
   it("json ブロックから提案を取り出す", () => {

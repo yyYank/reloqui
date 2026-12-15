@@ -1,5 +1,5 @@
 import { outcomeOf, stripStatusLine } from "../runs/outcome";
-import type { JsonProjectStore } from "../projects/projectStore";
+import { type JsonProjectStore, projectPath } from "../projects/projectStore";
 import type { JsonRunStore, Run } from "../runs/runStore";
 import { isCommand } from "../runs/commandRunner";
 import type { TaskMemoryStore } from "../schedules/taskMemory";
@@ -92,7 +92,10 @@ export async function listInbox({
       kind: "suggestion",
       title: suggestion.title,
       status: "suggestion",
-      body: suggestionBody(suggestion, project ? `${project.name}（${project.path}）` : "削除されたプロジェクト"),
+      body: suggestionBody(
+        suggestion,
+        project ? `${project.name}（${projectPath(project)}）` : "削除されたプロジェクト",
+      ),
       canContinue: true,
       startedAt: suggestion.createdAt,
       finishedAt: suggestion.createdAt,

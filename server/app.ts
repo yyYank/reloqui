@@ -3,8 +3,8 @@ import { csrf } from "hono/csrf";
 import { continuationPrompt } from "./core/inbox/continuation";
 import { listHistory } from "./core/history/history";
 import { listInbox, runBody } from "./core/inbox/inbox";
-import type { JsonProjectStore } from "./core/projects/projectStore";
-import { listProjects, parseNewProject } from "./core/projects/projects";
+import { type JsonProjectStore, projectPath } from "./core/projects/projectStore";
+import { listProjects, parseNewProject, toProjectResponse } from "./core/projects/projects";
 import type { JsonRunStore } from "./core/runs/runStore";
 import { type JsonSettingsStore, parseSettings } from "./core/settings/settingsStore";
 import type { JsonSuggestionStore } from "./core/suggestions/suggestionStore";
@@ -219,10 +219,10 @@ export function createApp({
     if (!input) {
       return c.json({ error: invalidProjectMessage }, 400);
     }
-    if (!(await isDirectory(input.path))) {
+    if (!(await isDirectory(projectPath(input)))) {
       return c.json({ error: missingFolderMessage }, 400);
     }
-    return c.json(await projectStore.create(input), 201);
+    return c.json(toProjectResponse(await projectStore.create(input)), 201);
   });
 
   app.put("/projects/:id", async (c) => {
@@ -230,11 +230,11 @@ export function createApp({
     if (!input) {
       return c.json({ error: invalidProjectMessage }, 400);
     }
-    if (!(await isDirectory(input.path))) {
+    if (!(await isDirectory(projectPath(input)))) {
       return c.json({ error: missingFolderMessage }, 400);
     }
     const updated = await projectStore.update(c.req.param("id"), input);
-    return updated ? c.json(updated) : c.json({ error: "not found" }, 404);
+    return updated ? c.json(toProjectResponse(updated)) : c.json({ error: "not found" }, 404);
   });
 
   // プロジェクトを消しても、定期実行はパスを持っているのでそのまま動く
@@ -265,7 +265,7 @@ export function createApp({
       title: suggestion.title,
       prompt: suggestion.prompt,
       agent: "codex",
-      cwd: project.path,
+      cwd: projectPath(project),
     });
     await suggestionStore.update(suggestion.id, { archivedAt: new Date().toISOString(), acceptedTaskId: task.id });
     const prompt = instruction ? `${task.prompt}\n\n追加の指示:\n${instruction}` : task.prompt;

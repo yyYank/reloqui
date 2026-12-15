@@ -1,5 +1,5 @@
 import type { Exec } from "../runs/exec";
-import type { Project } from "../projects/projectStore";
+import { type Project, projectPath } from "../projects/projectStore";
 
 export type ProjectState = {
   project: Project;
@@ -40,7 +40,7 @@ export async function collectProjectState(project: Project, exec: Exec): Promise
   const sections: ProjectState["sections"] = [];
   for (const { label, command, args } of stateCommands) {
     try {
-      const { stdout } = await exec(command, args, "", { cwd: project.path, timeoutMs: commandTimeoutMs });
+      const { stdout } = await exec(command, args, "", { cwd: projectPath(project), timeoutMs: commandTimeoutMs });
       sections.push({ label, text: stdout.trim() });
     } catch (error) {
       sections.push({ label, text: `取得できませんでした: ${error instanceof Error ? error.message : String(error)}` });
@@ -55,7 +55,7 @@ export function suggestionPrompt(states: ProjectState[], recentRuns: RecentRun[]
       [
         `## ${project.name}`,
         `projectId: ${project.id}`,
-        `path: ${project.path}`,
+        `path: ${projectPath(project)}`,
         ...sections.map(({ label, text }) => `### ${label}\n${text || "(なし)"}`),
       ].join("\n"),
     )

@@ -40,7 +40,7 @@ describe("runSuggestions", () => {
 
   // 設定した時刻を過ぎたら1回だけ提案を作り、実行の記録と提案が残ることを検証する
   it("提案の時刻を過ぎたら1日1回提案を作る", async () => {
-    const project = await deps.projectStore.create({ name: "reloqui", path: dir });
+    const project = await deps.projectStore.create({ name: "reloqui", folders: [{ name: "reloqui", path: dir }] });
     const agent = deps.agent;
     deps.agent = { ask: async (prompt, options) => (await agent.ask(prompt, options)).replace("PROJECT", project.id) };
 
@@ -59,7 +59,7 @@ describe("runSuggestions", () => {
   // 提案をオフにしているとき、またはプロジェクトがないときは作らないことを検証する
   it("オフのときやプロジェクトがないときは作らない", async () => {
     await runSuggestions(deps, new Date(2026, 10, 27, 9, 30));
-    await deps.projectStore.create({ name: "reloqui", path: dir });
+    await deps.projectStore.create({ name: "reloqui", folders: [{ name: "reloqui", path: dir }] });
     await deps.settingsStore.save({ ...defaultSettings, suggestions: { enabled: false, times: ["09:00"] } });
     await runSuggestions(deps, new Date(2026, 10, 27, 9, 30));
 
@@ -68,7 +68,7 @@ describe("runSuggestions", () => {
 
   // 手元のモデルで扱った内容を外の AI に渡さないよう、ollama の実行は失敗しても提案の材料に入れないことを検証する
   it("ollama の実行は提案の材料に入れない", async () => {
-    await deps.projectStore.create({ name: "reloqui", path: dir });
+    await deps.projectStore.create({ name: "reloqui", folders: [{ name: "reloqui", path: dir }] });
     const codexTask = await deps.taskStore.create({ title: "PRの確認", prompt: "確認して", agent: "codex" });
     const ollamaTask = await deps.taskStore.create({ title: "Slackの確認", prompt: "確認して", agent: "ollama" });
     const codexRun = await deps.runStore.start(codexTask.id);
@@ -85,7 +85,7 @@ describe("runSuggestions", () => {
 
   // 削除したタスクの実行は、ollama だったかどうか分からないので提案の材料に入れないことを検証する
   it("削除したタスクの実行は提案の材料に入れない", async () => {
-    await deps.projectStore.create({ name: "reloqui", path: dir });
+    await deps.projectStore.create({ name: "reloqui", folders: [{ name: "reloqui", path: dir }] });
     const task = await deps.taskStore.create({ title: "Slackの確認", prompt: "確認して", agent: "ollama" });
     const run = await deps.runStore.start(task.id);
     await deps.runStore.fail(run.id, "山田さんの電話番号は090-0000-0000");
@@ -98,7 +98,7 @@ describe("runSuggestions", () => {
 
   // エージェントが失敗したら、失敗として記録してログに出すことを検証する
   it("失敗を記録する", async () => {
-    await deps.projectStore.create({ name: "reloqui", path: dir });
+    await deps.projectStore.create({ name: "reloqui", folders: [{ name: "reloqui", path: dir }] });
     deps.agent = {
       ask: async () => {
         throw new Error("codex が止まった");

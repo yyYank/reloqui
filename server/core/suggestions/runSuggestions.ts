@@ -2,7 +2,7 @@ import type { Agent } from "../runs/agents/agent";
 import type { Exec } from "../runs/exec";
 import { runBody } from "../inbox/inbox";
 import { outcomeOf } from "../runs/outcome";
-import type { JsonProjectStore } from "../projects/projectStore";
+import { type JsonProjectStore, projectPath } from "../projects/projectStore";
 import type { JsonRunStore, Run } from "../runs/runStore";
 import { isDue } from "../schedules/schedule";
 import type { JsonSettingsStore } from "../settings/settingsStore";
@@ -73,7 +73,7 @@ export async function runSuggestions(deps: RunSuggestionsDeps, now: Date): Promi
   try {
     const states = await Promise.all(projects.map((project) => collectProjectState(project, exec)));
     // codex は信頼されたフォルダ（git リポジトリ）でないと動かないので、最初のプロジェクトで動かす
-    const output = await agent.ask(suggestionPrompt(states, await recentRuns(deps)), { cwd: projects[0].path });
+    const output = await agent.ask(suggestionPrompt(states, await recentRuns(deps)), { cwd: projectPath(projects[0]) });
     await runStore.succeed(run.id, output);
     await suggestionStore.addMany(parseSuggestions(output, projects), run.id);
   } catch (error) {

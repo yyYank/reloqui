@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { collectProjectState, suggestionPrompt } from "./suggestionContext";
 
 describe("collectProjectState", () => {
-  const project = { id: "p1", name: "reloqui", path: "/work/reloqui" };
+  const project = { id: "p1", name: "reloqui", folders: [{ name: "reloqui", path: "/work/reloqui" }] };
 
   // プロジェクトのフォルダで git と gh を読み取り専用で呼び、取れなかったものは理由を残すことを検証する
   it("git と gh の状態を集める", async () => {
@@ -39,7 +39,7 @@ describe("suggestionPrompt", () => {
     const prompt = suggestionPrompt(
       [
         {
-          project: { id: "p1", name: "reloqui", path: "/work/reloqui" },
+          project: { id: "p1", name: "reloqui", folders: [{ name: "reloqui", path: "/work/reloqui" }] },
           sections: [{ label: "オープンなPR", text: "#12 検索の改善" }],
         },
       ],

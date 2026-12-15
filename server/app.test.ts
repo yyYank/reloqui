@@ -566,7 +566,7 @@ describe("app", () => {
   // プロジェクトを更新・削除でき、存在しないIDは 404 になることを検証する
   it("PUT・DELETE /api/projects/:id でプロジェクトを更新・削除する", async () => {
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
-    const project = await projectStore.create({ name: "reloqui", path: dir });
+    const project = await projectStore.create({ name: "reloqui", folders: [{ name: "reloqui", path: dir }] });
     const put = (id: string, body: unknown) =>
       app.request(`/api/projects/${id}`, {
         method: "PUT",
@@ -575,7 +575,9 @@ describe("app", () => {
       });
 
     expect((await put(project.id, { name: "reloqui本体", path: dir })).status).toBe(200);
-    expect(await projectStore.list()).toEqual([{ id: project.id, name: "reloqui本体", path: dir }]);
+    expect(await projectStore.list()).toEqual([
+      { id: project.id, name: "reloqui本体", folders: [{ name: "reloqui本体", path: dir }] },
+    ]);
     expect((await put("missing", { name: "a", path: dir })).status).toBe(404);
 
     expect((await app.request(`/api/projects/${project.id}`, { method: "DELETE" })).status).toBe(204);
@@ -632,7 +634,7 @@ describe("app", () => {
   // 提案が Inbox に「提案」として出て、提案を作った実行は失敗したときだけ出ることを検証する
   it("GET /api/inbox に次の一手の提案が出る", async () => {
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
-    const project = await projectStore.create({ name: "reloqui", path: dir });
+    const project = await projectStore.create({ name: "reloqui", folders: [{ name: "reloqui", path: dir }] });
     const okRun = await runStore.start(SUGGEST_TASK_ID, new Date("2026-11-27T00:00:00.000Z"));
     await runStore.succeed(okRun.id, "提案の json", new Date("2026-11-27T00:01:00.000Z"));
     const [suggestion] = await suggestionStore.addMany(
@@ -676,7 +678,7 @@ describe("app", () => {
       },
     });
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
-    const project = await projectStore.create({ name: "reloqui", path: dir });
+    const project = await projectStore.create({ name: "reloqui", folders: [{ name: "reloqui", path: dir }] });
     const [suggestion] = await suggestionStore.addMany(
       [{ projectId: project.id, title: "PR #12 をレビュー", reason: "止まっている", prompt: "PR #12 をレビューして" }],
       "run-0",
@@ -721,7 +723,7 @@ describe("app", () => {
     };
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners, memoryStore });
     const task = await taskStore.create({ title: "同期", prompt: "同期して", agent: "codex" });
-    const project = await projectStore.create({ name: "reloqui", path: dir });
+    const project = await projectStore.create({ name: "reloqui", folders: [{ name: "reloqui", path: dir }] });
     const [suggestion] = await suggestionStore.addMany(
       [{ projectId: project.id, title: "PR #12 をレビュー", reason: "止まっている", prompt: "PR #12 をレビューして" }],
       "run-0",

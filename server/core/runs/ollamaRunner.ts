@@ -6,6 +6,7 @@ import { renderCodexConfig, renderModelCatalog } from "./agents/codexOllamaConfi
 import { createOllamaAgent } from "./agents/ollamaAgent";
 import { type Exec, type ExecOptions, execWithStdin } from "./exec";
 import { parseOutcome, withStatusInstruction } from "./outcome";
+import { formatReadFirst } from "./readFirstFormat";
 import type { Runner } from "./runTask";
 import { compile } from "./sh";
 import { createInterpreter } from "./sh/interpreter";
@@ -61,7 +62,7 @@ export function createOllamaRunner(
   fetchUrl: Fetch = fetch,
   allowedCommands: () => Promise<string[]> = async () => [],
 ): Runner {
-  const interpreter = createInterpreter(exec);
+  const interpreter = createInterpreter(exec, formatReadFirst);
   // Slack などは reloqui が先に読み、codex にはコマンドを打たせない。失敗したら例外のまま返し、codex は動かさない
   const readFirst = async (script: Awaited<ReturnType<typeof compileReadFirst>>, options: ExecOptions) =>
     script ? [await interpreter.run(script, options)] : [];

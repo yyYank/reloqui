@@ -61,6 +61,8 @@ Initial Scope
 * Scheduled Tasks — 毎朝の棚卸しや定期チェックなどを自動で実行する。
 * Agent Runs — Claude Code / CodexのCLIを呼び出し、実行状況と結果を管理する。
 * Inbox — 完了報告、気になる変化、判断が必要な事項をまとめて受け取る。
+* Projects — 案件や職種の単位で仕事をまとめ、Inbox・Schedules・Historyを切り替えて見る。分けていない仕事は「未分類」に、まとめて見たいときは「すべて」に並ぶ。
+* Failure — 失敗した実行だけを、Projectをまたいでまとめて確認する。
 * History & Context — タスク、実行、判断の履歴を残し、次回の処理に活かす。
 * Human Intervention — 必要なところだけ人間が介入し、方針を返せるようにする。
 

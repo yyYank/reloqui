@@ -3,7 +3,7 @@ import type { JsonProjectStore, Project } from "../projects/projectStore";
 import { projectIdOf, runProjectId } from "../projects/taskProject";
 import { defaultTimeoutMs } from "../runs/exec";
 import type { JsonRunStore, Run } from "../runs/runStore";
-import { isDue, scheduledTimeToday } from "../schedules/schedule";
+import { earliestDue, isDue, scheduledTimeToday } from "../schedules/schedule";
 import type { AgentName, JsonTaskStore, Task } from "../schedules/taskStore";
 import type { JsonSettingsStore } from "../settings/settingsStore";
 import { suggestionFolder } from "../suggestions/runSuggestions";
@@ -87,22 +87,21 @@ function taskSchedules(tasks: Task[], projects: Project[], runs: Run[], now: Dat
   return { planned, queued };
 }
 
-// 提案を作る実行の予定。過ぎた時刻の分は 1 回の実行でまとめて済むので、順番待ちはいちばん早い時刻の 1 件にする
+// 提案を作る実行の予定。順番待ちは、過ぎた時刻の分をまとめて 1 件にする
 function suggestionSchedules(times: string[], runs: Run[], now: Date): Schedules {
-  const entries = (selected: string[]): PlannedRun[] =>
-    selected
-      .flatMap((time) => scheduledTimeToday(time, now) ?? [])
-      .sort((a, b) => a.getTime() - b.getTime())
-      .map((scheduledAt) => ({
-        taskId: SUGGEST_TASK_ID,
-        title: SUGGEST_TITLE,
-        projectId: null,
-        scheduledAt: scheduledAt.toISOString(),
-      }));
-  const lastRun = lastRunAt(SUGGEST_TASK_ID, runs);
+  const entry = (scheduledAt: Date): PlannedRun => ({
+    taskId: SUGGEST_TASK_ID,
+    title: SUGGEST_TITLE,
+    projectId: null,
+    scheduledAt: scheduledAt.toISOString(),
+  });
+  const due = earliestDue(times, lastRunAt(SUGGEST_TASK_ID, runs), now);
   return {
-    planned: entries(times).filter((entry) => now < new Date(entry.scheduledAt)),
-    queued: entries(times.filter((time) => isDue(time, lastRun, now))).slice(0, 1),
+    planned: times
+      .flatMap((time) => scheduledTimeToday(time, now) ?? [])
+      .filter((scheduledAt) => now < scheduledAt)
+      .map(entry),
+    queued: due ? [entry(due)] : [],
   };
 }
 

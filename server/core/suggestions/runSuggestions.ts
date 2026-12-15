@@ -5,7 +5,7 @@ import { outcomeOf } from "../runs/outcome";
 import type { JsonProjectStore, Project } from "../projects/projectStore";
 import { projectIdOf } from "../projects/taskProject";
 import type { JsonRunStore, Run } from "../runs/runStore";
-import { isDue } from "../schedules/schedule";
+import { earliestDue } from "../schedules/schedule";
 import type { JsonSettingsStore } from "../settings/settingsStore";
 import { collectFolderState, type RecentRun, suggestionPrompt } from "./suggestionContext";
 import { type JsonSuggestionStore, SUGGEST_TASK_ID } from "./suggestionStore";
@@ -85,7 +85,8 @@ export async function runSuggestions(deps: RunSuggestionsDeps, now: Date): Promi
   }
   const latest = await runStore.latestByTask(SUGGEST_TASK_ID);
   const lastRunAt = latest ? new Date(latest.startedAt) : undefined;
-  if (!suggestions.times.some((time) => isDue(time, lastRunAt, now))) {
+  const scheduledAt = earliestDue(suggestions.times, lastRunAt, now);
+  if (!scheduledAt) {
     return;
   }
 

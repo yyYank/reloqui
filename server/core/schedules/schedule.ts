@@ -34,3 +34,11 @@ export function isDue(
   }
   return lastRunAt === undefined || lastRunAt < scheduledAt;
 }
+
+// 1 日に何度かある時刻のうち、過ぎていてまだ動かしていない、いちばん早いもの。過ぎた分は 1 回の実行でまとめて済ませる
+export function earliestDue(times: string[], lastRunAt: Date | undefined, now: Date): Date | undefined {
+  return times
+    .filter((time) => isDue(time, lastRunAt, now))
+    .flatMap((time) => scheduledTimeToday(time, now) ?? [])
+    .sort((a, b) => a.getTime() - b.getTime())[0];
+}

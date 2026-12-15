@@ -32,6 +32,8 @@ export type ScheduleEntry = {
   cwd?: string;
   repeat: Repeat;
   ollama?: OllamaSettings;
+  // 属する Project。null は未分類
+  projectId?: string | null;
   lastRun?: LastRun;
 };
 
@@ -44,6 +46,8 @@ export type ScheduleForm = {
   repeat: Repeat;
   // ランナーを切り替えても入力した値を失わないよう、ollama 以外でも持っておく
   ollama: OllamaSettings;
+  // 属する Project。null は未分類
+  projectId: string | null;
 };
 
 export const emptyForm: ScheduleForm = {
@@ -54,6 +58,7 @@ export const emptyForm: ScheduleForm = {
   cwd: "",
   repeat: { type: "daily" },
   ollama: defaultOllamaSettings,
+  projectId: null,
 };
 
 export function toForm(entry: ScheduleEntry): ScheduleForm {
@@ -65,6 +70,7 @@ export function toForm(entry: ScheduleEntry): ScheduleForm {
     cwd: entry.cwd ?? "",
     repeat: entry.repeat,
     ollama: entry.ollama ?? defaultOllamaSettings,
+    projectId: entry.projectId ?? null,
   };
 }
 

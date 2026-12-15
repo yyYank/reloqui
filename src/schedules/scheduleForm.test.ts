@@ -27,9 +27,29 @@ describe("emptyForm", () => {
   it("ollamaの設定は既定値にする", () => {
     expect(emptyForm.ollama).toEqual(defaultOllamaSettings);
   });
+
+  // 新規登録のフォームは、Project を未分類にしておくことを検証する
+  it("Project は未分類にする", () => {
+    expect(emptyForm.projectId).toBeNull();
+  });
 });
 
 describe("toForm", () => {
+  // 属する Project を、編集フォームの値に引き継ぐことを検証する
+  it("属する Project を引き継ぐ", () => {
+    expect(
+      toForm({
+        id: "task-1",
+        title: "PR の確認",
+        prompt: "確認して",
+        schedule: "09:00",
+        agent: "codex",
+        repeat: { type: "daily" },
+        projectId: "p1",
+      }).projectId,
+    ).toBe("p1");
+  });
+
   // 一覧の項目を編集フォームの値にし、作業フォルダ未指定は空欄、ollama の設定は既定値にすることを検証する
   it("定期実行をフォームの値に変換する", () => {
     expect(
@@ -50,6 +70,7 @@ describe("toForm", () => {
       cwd: "",
       repeat: { type: "weekly", weekday: 1 },
       ollama: defaultOllamaSettings,
+      projectId: null,
     });
   });
 
@@ -89,6 +110,7 @@ describe("duplicateForm", () => {
       cwd: "/work",
       repeat: { type: "daily" as const },
       ollama: defaultOllamaSettings,
+      projectId: "p1",
     };
 
     expect(duplicateForm(form)).toEqual({ ...form, title: "Notion看板の同期（コピー）" });

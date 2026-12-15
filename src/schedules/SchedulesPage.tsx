@@ -1,7 +1,7 @@
 import { Brain, Calendar, Copy, Play, Plus, Save, Trash2, Undo2, X } from "lucide-react";
 import { type SubmitEvent, useEffect, useState } from "react";
 import { renderMarkdown } from "../markdown/renderMarkdown";
-import { folderChoice, type ProjectOption } from "./folderChoice";
+import { folderChoice, type ProjectOption, projectFolders, projectLabel } from "./folderChoice";
 import { lastRunLabel } from "./lastRunLabel";
 import { type MemoryChange, memoryChangeLabel } from "./memoryChangeLabel";
 import { type Repeat, repeatLabel, weekdayNames } from "./repeatLabel";
@@ -38,15 +38,19 @@ export function SchedulesPage() {
   const [projects, setProjects] = useState<ProjectOption[]>([]);
   // 登録済みのパスと同じでも、直接入力を選んだら入力欄を出したままにする
   const [customFolder, setCustomFolder] = useState(false);
-  const selectedFolder = customFolder ? "custom" : folderChoice(form.cwd, projects);
+  const folders = projectFolders(form.projectId, projects);
+  const selectedFolder = customFolder ? "custom" : folderChoice(form.cwd, folders);
 
   const chooseFolder = (value: string) => {
-    const project = projects.find((p) => p.id === value);
-    setCustomFolder(!project);
-    if (project) {
-      setForm({ ...form, cwd: project.path });
+    const folder = folders[Number(value)];
+    setCustomFolder(!folder);
+    if (folder) {
+      setForm({ ...form, cwd: folder.path });
     }
   };
+
+  // Project を変えても、入力済みの作業フォルダは消さない
+  const chooseProject = (value: string) => setForm({ ...form, projectId: value === "" ? null : value });
   const [notice, setNotice] = useState<string>();
   const now = new Date();
 
@@ -61,16 +65,9 @@ export function SchedulesPage() {
 
   // 実行中の状態や結果が変わるので、定期的に取り直す
   useEffect(() => {
-    // 作業フォルダの選択肢は、いったん各 Project の最初のフォルダにする
     fetch("/api/projects")
       .then((res) => res.json())
-      .then((list: { id: string; name: string; folders: { path: string }[] }[]) =>
-        setProjects(
-          list.flatMap((project) =>
-            project.folders[0] ? [{ id: project.id, name: project.name, path: project.folders[0].path }] : [],
-          ),
-        ),
-      )
+      .then(setProjects)
       .catch(() => setProjects([]));
   }, []);
 
@@ -231,6 +228,7 @@ export function SchedulesPage() {
                   <span className="inbox-row-head">
                     <span className="inbox-row-title">{entry.title}</span>
                     <span className="agent-badge">{entry.agent}</span>
+                    <span className="agent-badge">{projectLabel(entry.projectId ?? null, projects)}</span>
                   </span>
                   <span className="inbox-row-excerpt">
                     {repeatLabel(entry.repeat, entry.schedule)}・{entry.cwd ?? "作業フォルダ未設定"}
@@ -408,19 +406,33 @@ export function SchedulesPage() {
             </fieldset>
           )}
           <label>
-            作業フォルダ
-            <select value={selectedFolder} onChange={(e) => chooseFolder(e.target.value)}>
+            Project
+            <select value={form.projectId ?? ""} onChange={(e) => chooseProject(e.target.value)}>
+              <option value="">未分類</option>
               {projects.map((project) => (
                 <option key={project.id} value={project.id}>
-                  {project.name}（{project.path}）
+                  {project.name}
                 </option>
               ))}
-              <option value="custom">パスを直接入力</option>
             </select>
           </label>
-          {selectedFolder === "custom" && (
+          {folders.length > 0 && (
             <label>
-              パス
+              作業フォルダ
+              <select value={selectedFolder} onChange={(e) => chooseFolder(e.target.value)}>
+                {folders.map((folder, index) => (
+                  // 名前やパスが重なることもあるので、並び順をキーにする
+                  <option key={index} value={String(index)}>
+                    {folder.name}（{folder.path}）
+                  </option>
+                ))}
+                <option value="custom">パスを直接入力</option>
+              </select>
+            </label>
+          )}
+          {(folders.length === 0 || selectedFolder === "custom") && (
+            <label>
+              {folders.length === 0 ? "作業フォルダ" : "パス"}
               <input
                 value={form.cwd}
                 onChange={(e) => setForm({ ...form, cwd: e.target.value })}

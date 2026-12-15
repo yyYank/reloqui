@@ -44,4 +44,41 @@ describe("execWithStdin", () => {
   it("存在しないコマンドはエラーにする", async () => {
     await expect(execWithStdin("reloqui-no-such-command", [], "", { cwd: tmpdir() })).rejects.toThrow("ENOENT");
   });
+
+  // 受け取り口を渡すと、終わる前に stdout と stderr の出力が届き、返る結果は変わらないことを検証する
+  it("onOutput に、終わる前の出力が届く", async () => {
+    const script = 'process.stderr.write("作業中\\n"); setTimeout(() => process.stdout.write("結果"), 150);';
+    const received: string[] = [];
+    let finished = false;
+    const early: boolean[] = [];
+
+    const result = await execWithStdin("node", ["-e", script], "", {
+      cwd: tmpdir(),
+      onOutput: (text) => {
+        received.push(text);
+        early.push(!finished);
+      },
+    });
+    finished = true;
+
+    expect(result).toEqual({ stdout: "結果" });
+    expect(received).toEqual(["作業中\n", "結果"]);
+    expect(early).toEqual([true, true]);
+  });
+
+  // 日本語の 1 文字が 2 回に分かれて届いても、文字が壊れないことを検証する
+  it("onOutput に渡す文字は、途中で分かれても壊れない", async () => {
+    const script =
+      'const b = Buffer.from("あ"); process.stderr.write(b.subarray(0, 1)); setTimeout(() => process.stderr.write(b.subarray(1)), 100);';
+    let received = "";
+
+    await execWithStdin("node", ["-e", script], "", {
+      cwd: tmpdir(),
+      onOutput: (text) => {
+        received += text;
+      },
+    });
+
+    expect(received).toBe("あ");
+  });
 });

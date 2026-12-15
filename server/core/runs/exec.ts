@@ -1,7 +1,14 @@
 import { spawn } from "node:child_process";
 import { homedir } from "node:os";
+import { StringDecoder } from "node:string_decoder";
 
-export type ExecOptions = { cwd?: string; timeoutMs?: number; env?: Record<string, string> };
+export type ExecOptions = {
+  cwd?: string;
+  timeoutMs?: number;
+  env?: Record<string, string>;
+  // 出力（stdout と stderr）が届くたびに呼ぶ。渡さなければ、終わってからまとめて返すだけ
+  onOutput?: (text: string) => void;
+};
 
 export type Exec = (
   command: string,
@@ -39,8 +46,25 @@ export function execWithStdin(
       child.kill();
     }, timeout);
 
-    child.stdout.on("data", (chunk: Buffer) => stdoutChunks.push(chunk));
+    // 文字の途中で分かれて届くことがあるので、stdout と stderr を別々につないで文字に直す
+    const notifier = () => {
+      const decoder = new StringDecoder("utf8");
+      return (chunk: Buffer) => {
+        const text = options.onOutput && decoder.write(chunk);
+        if (text) {
+          options.onOutput?.(text);
+        }
+      };
+    };
+    const notifyStdout = notifier();
+    const notifyStderr = notifier();
+
+    child.stdout.on("data", (chunk: Buffer) => {
+      notifyStdout(chunk);
+      stdoutChunks.push(chunk);
+    });
     child.stderr.on("data", (chunk: Buffer) => {
+      notifyStderr(chunk);
       stderrTail = Buffer.concat([stderrTail, chunk]).subarray(-stderrTailBytes);
     });
     // 入力を読まずに終わるコマンドへ書き込むと EPIPE になる。結果は終了コードで判定するので無視する

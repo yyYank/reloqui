@@ -77,6 +77,28 @@ describe("runDueTasks", () => {
     ]);
   });
 
+  // 前の実行が終わるのを待ってから始まった実行は、巡回を始めた時刻ではなく、実際に始まった時刻を開始時刻として残すことを検証する
+  it("順番待ちした実行の開始時刻は、実際に始まった時刻になる", async () => {
+    const taskStore = new JsonTaskStore(join(dir, "tasks.json"));
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    await taskStore.create({ title: "長い仕事", prompt: "a", schedule: "09:00" });
+    await taskStore.create({ title: "待つ仕事", prompt: "b", schedule: "09:00" });
+    let current = new Date(2026, 10, 27, 9, 0);
+    const runner = createAgentRunner({
+      ask: async () => {
+        current = new Date(current.getTime() + 20 * 60_000);
+        return "ok";
+      },
+    });
+
+    await runDueTasks({ taskStore, runStore, runners: sameRunners(runner) }, current, () => current);
+
+    expect((await runStore.list()).map((run) => run.startedAt)).toEqual([
+      new Date(2026, 10, 27, 9, 0).toISOString(),
+      new Date(2026, 10, 27, 9, 20).toISOString(),
+    ]);
+  });
+
   // 毎週の定期実行は、指定した曜日以外には実行しないことを検証する
   it("繰り返しの指定に合う日だけ実行する", async () => {
     const taskStore = new JsonTaskStore(join(dir, "tasks.json"));

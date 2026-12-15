@@ -97,7 +97,7 @@ export async function runSuggestions(deps: RunSuggestionsDeps, now: Date): Promi
     return;
   }
 
-  const run = await runStore.start(SUGGEST_TASK_ID, now);
+  const run = await runStore.start(SUGGEST_TASK_ID, now, scheduledAt);
   try {
     const runs = await runStore.list();
     const states = await Promise.all(

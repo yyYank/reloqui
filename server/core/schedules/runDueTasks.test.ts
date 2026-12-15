@@ -99,6 +99,20 @@ describe("runDueTasks", () => {
     ]);
   });
 
+  // 待った時間を画面に出せるように、巡回が始めた実行に予定の時刻を残すことを検証する
+  it("巡回が始めた実行に予定の時刻を残す", async () => {
+    const taskStore = new JsonTaskStore(join(dir, "tasks.json"));
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    await taskStore.create({ title: "朝の棚卸し", prompt: "p", schedule: "09:00" });
+
+    await runDueTasks(
+      { taskStore, runStore, runners: sameRunners(createAgentRunner({ ask: async () => "ok" })) },
+      new Date(2026, 10, 27, 9, 30),
+    );
+
+    expect((await runStore.list())[0].scheduledAt).toBe(new Date(2026, 10, 27, 9, 0).toISOString());
+  });
+
   // 毎週の定期実行は、指定した曜日以外には実行しないことを検証する
   it("繰り返しの指定に合う日だけ実行する", async () => {
     const taskStore = new JsonTaskStore(join(dir, "tasks.json"));

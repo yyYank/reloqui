@@ -36,8 +36,10 @@ export async function runTask(
   task: Task,
   { runStore, runner, memoryStore, logError = console.error }: RunTaskDeps,
   now = new Date(),
+  // 巡回から動かすときだけ渡す
+  scheduledAt?: Date,
 ): Promise<Run> {
-  const run = await runStore.start(task.id, now);
+  const run = await runStore.start(task.id, now, scheduledAt);
   try {
     // command は AI を介さないので、記憶を添える相手も、記憶を書く相手もいない
     if (isCommand(task.agent) || !memoryStore) {

@@ -1,8 +1,11 @@
-import type { Activity, FinishedState } from "./activity";
+import type { Activity, FinishedRun, FinishedState, PlannedRun, RunningRun } from "./activity";
+
+// waiting は、予定の時刻から始まるまで（まだ始まっていなければ現在まで）の待った時間
+export type BandState = "planned" | "waiting" | "running" | FinishedState;
 
 export type BandBar = {
   id: string;
-  state: "running" | FinishedState;
+  state: BandState;
   // 帯の横幅に対する百分率
   left: number;
   width: number;
@@ -16,11 +19,14 @@ export type BandRow = { taskId: string; title: string; projectId: string | null;
 export type Band = { rows: BandRow[]; nowLeft: number; ticks: { label: string; left: number }[] };
 
 const minute = 60_000;
-// 最初の実行の少し前から、現在の少し先まで見せる
+// 最初の実行の少し前から、現在か最後の予定の少し先まで見せる
 const marginMs = 10 * minute;
 const minSpanMs = 120 * minute;
 // 数秒で終わった実行も見えるようにする
 const minBarPercent = 0.5;
+const plannedPercent = 1.5;
+// 巡回は 1 分ごとなので、1 分に満たない差は待ちとして扱わない
+const minWaitMs = minute;
 const tickStepMinutes = [30, 60, 120, 180, 240];
 const maxTicks = 8;
 
@@ -38,30 +44,64 @@ function ticksIn(from: number, span: number, midnight: number): number[] {
   return Array.from({ length: Math.floor((from + span - first) / step) + 1 }, (_, i) => first + i * step);
 }
 
-// 今日の実行を、仕事（タスク）ごとに 1 行の帯にする。行は最初に動いた順に並べる
-export function todayBand({ running, today }: Pick<Activity, "running" | "today">, now: Date): Band {
-  const midnight = midnightOf(now).getTime();
-  const runs = [
-    ...today.map((run) => ({ ...run, endedAt: new Date(run.finishedAt) })),
-    ...running.map((run) => ({ ...run, state: "running" as const, endedAt: now })),
-  ].sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+type Item = {
+  id: string;
+  taskId: string;
+  title: string;
+  projectId: string | null;
+  state: BandState;
+  start: Date;
+  end: Date;
+};
 
-  const firstStart = Math.min(now.getTime(), ...runs.map((run) => new Date(run.startedAt).getTime()));
+const base = ({ taskId, title, projectId }: Pick<Item, "taskId" | "title" | "projectId">) => ({
+  taskId,
+  title,
+  projectId,
+});
+
+// 実行の棒。予定の時刻から 1 分以上待って始まったものは、前に待った時間を付ける
+function runItems(run: RunningRun | FinishedRun, state: BandState, end: Date): Item[] {
+  const start = new Date(run.startedAt);
+  const item = { ...base(run), id: run.id, state, start, end };
+  const scheduledAt = run.scheduledAt && new Date(run.scheduledAt);
+  return scheduledAt && start.getTime() - scheduledAt.getTime() >= minWaitMs
+    ? [{ ...item, id: `${run.id}:wait`, state: "waiting", start: scheduledAt, end: start }, item]
+    : [item];
+}
+
+function planItem(plan: PlannedRun, state: "planned" | "waiting", now: Date): Item {
+  const start = new Date(plan.scheduledAt);
+  return { ...base(plan), id: `${state}:${plan.scheduledAt}`, state, start, end: state === "planned" ? start : now };
+}
+
+// 今日の予定と実行を、仕事（タスク）ごとに 1 行の帯にする。行は、予定も含めて早い順に並べる
+export function todayBand({ planned, queued, running, today }: Omit<Activity, "timeoutMinutes">, now: Date): Band {
+  const midnight = midnightOf(now).getTime();
+  const items = [
+    ...today.flatMap((run) => runItems(run, run.state, new Date(run.finishedAt))),
+    ...running.flatMap((run) => runItems(run, "running", now)),
+    ...queued.map((plan) => planItem(plan, "waiting", now)),
+    ...planned.map((plan) => planItem(plan, "planned", now)),
+  ].sort((a, b) => a.start.getTime() - b.start.getTime());
+
+  const firstStart = Math.min(now.getTime(), ...items.map((item) => item.start.getTime()));
+  const lastEnd = Math.max(now.getTime(), ...items.map((item) => item.end.getTime()));
   const from = Math.max(midnight, firstStart - marginMs);
-  const span = Math.max(minSpanMs, now.getTime() + marginMs - from);
+  const span = Math.max(minSpanMs, lastEnd + marginMs - from);
   const percent = (time: number) => ((time - from) / span) * 100;
 
   const rows: BandRow[] = [];
-  for (const { id, taskId, title, projectId, state, startedAt, endedAt } of runs) {
-    const start = new Date(startedAt);
+  for (const { id, state, start, end, ...task } of items) {
     const left = percent(Math.max(from, start.getTime()));
-    const width = Math.max(minBarPercent, percent(endedAt.getTime()) - left);
-    const bar: BandBar = { id, state, left, width, startedAt: start, endedAt };
-    const row = rows.find((r) => r.taskId === taskId);
+    // かかる時間は分からないので、予定の枠は決まった幅にする
+    const width = state === "planned" ? plannedPercent : Math.max(minBarPercent, percent(end.getTime()) - left);
+    const bar: BandBar = { id, state, left, width, startedAt: start, endedAt: end };
+    const row = rows.find((r) => r.taskId === task.taskId);
     if (row) {
       row.bars.push(bar);
     } else {
-      rows.push({ taskId, title, projectId, bars: [bar] });
+      rows.push({ ...task, bars: [bar] });
     }
   }
   return {

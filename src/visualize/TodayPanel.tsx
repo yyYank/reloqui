@@ -23,7 +23,12 @@ export function TodayPanel({
         <BandLegend />
       </div>
       <BandChart
-        activity={{ running: activity.running.filter(selected), today: activity.today.filter(selected) }}
+        activity={{
+          planned: activity.planned.filter(selected),
+          queued: activity.queued.filter(selected),
+          running: activity.running.filter(selected),
+          today: activity.today.filter(selected),
+        }}
         now={now}
         projectLabelOf={(id) => (selectedProject === ALL_PROJECTS ? projectLabel(id, projects) : undefined)}
       />

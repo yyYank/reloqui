@@ -6,6 +6,8 @@ export type RunningRun = {
   projectId: string | null;
   agent: string | null;
   startedAt: string;
+  // 巡回が始めた実行だけが持つ
+  scheduledAt?: string;
 };
 
 export type FinishedState = "done" | "needs-review" | "failed";
@@ -17,6 +19,8 @@ export type FinishedRun = {
   projectId: string | null;
   state: FinishedState;
   startedAt: string;
+  // 巡回が始めた実行だけが持つ
+  scheduledAt?: string;
   finishedAt: string;
 };
 

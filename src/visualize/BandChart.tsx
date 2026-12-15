@@ -1,9 +1,16 @@
 import type { Activity } from "./activity";
 import { stateLabels } from "./stateLabels";
-import { type BandBar, clockLabel, todayBand } from "./todayBand";
+import { type BandBar, type BandState, clockLabel, todayBand } from "./todayBand";
 
-function barLabel({ state, startedAt, endedAt }: BandBar): string {
-  return `${stateLabels[state]} ${clockLabel(startedAt)}〜${state === "running" ? "" : clockLabel(endedAt)}`;
+const barLabels: Record<BandState, string> = { planned: "予定", waiting: "順番待ち", ...stateLabels };
+
+// まだ終わっていないもの（実行中と、いま待っているもの）には、終わりの時刻を付けない
+function barLabel({ state, startedAt, endedAt }: BandBar, now: Date): string {
+  const start = `${barLabels[state]} ${clockLabel(startedAt)}`;
+  if (state === "planned") {
+    return start;
+  }
+  return endedAt.getTime() === now.getTime() ? `${start}〜` : `${start}〜${clockLabel(endedAt)}`;
 }
 
 // 仕事ごとに 1 行の、今日の帯。projectLabelOf が名前を返したときだけ、行に Project の名前を出す
@@ -12,7 +19,7 @@ export function BandChart({
   now,
   projectLabelOf,
 }: {
-  activity: Pick<Activity, "running" | "today">;
+  activity: Omit<Activity, "timeoutMinutes">;
   now: Date;
   projectLabelOf: (projectId: string | null) => string | undefined;
 }) {
@@ -39,8 +46,8 @@ export function BandChart({
                       role="img"
                       className={`band-bar ${bar.state}`}
                       style={{ left: `${bar.left}%`, width: `${bar.width}%` }}
-                      title={barLabel(bar)}
-                      aria-label={barLabel(bar)}
+                      title={barLabel(bar, now)}
+                      aria-label={barLabel(bar, now)}
                     />
                   ))}
                 </div>
@@ -70,10 +77,10 @@ export function BandChart({
 export function BandLegend() {
   return (
     <ul className="band-legend">
-      {(Object.keys(stateLabels) as BandBar["state"][]).map((state) => (
+      {(Object.keys(barLabels) as BandState[]).map((state) => (
         <li key={state}>
           <span className={`band-swatch ${state}`} aria-hidden="true" />
-          {stateLabels[state]}
+          {barLabels[state]}
         </li>
       ))}
     </ul>

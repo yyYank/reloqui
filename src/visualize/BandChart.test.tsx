@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Activity } from "./activity";
-import { BandChart } from "./BandChart";
+import { BandChart, BandLegend } from "./BandChart";
 
 const now = new Date(2026, 10, 27, 12, 0);
 const failed: Activity["today"][number] = {
@@ -14,8 +14,10 @@ const failed: Activity["today"][number] = {
   finishedAt: new Date(2026, 10, 27, 11, 12).toISOString(),
 };
 
-const render = (today: Activity["today"], label: string | undefined) =>
-  renderToStaticMarkup(<BandChart activity={{ running: [], today }} now={now} projectLabelOf={() => label} />);
+const render = (today: Activity["today"], label: string | undefined, queued: Activity["queued"] = []) =>
+  renderToStaticMarkup(
+    <BandChart activity={{ planned: [], queued, running: [], today }} now={now} projectLabelOf={() => label} />,
+  );
 
 describe("BandChart", () => {
   // 今日の実行がないときは帯を出さず、ないことを文字で伝えることを検証する
@@ -35,5 +37,16 @@ describe("BandChart", () => {
   it("Project の名前を渡すと行に出す", () => {
     expect(render([failed], "認証基盤")).toContain("認証基盤");
     expect(render([failed], undefined)).not.toContain("認証基盤");
+  });
+
+  // 順番待ちの斜線と、凡例の「予定」「順番待ち」が文字で分かることを検証する
+  it("順番待ちと凡例を文字で出す", () => {
+    const scheduledAt = new Date(2026, 10, 27, 11, 40).toISOString();
+    const html = render([], undefined, [{ taskId: "b", title: "同期", projectId: null, scheduledAt }]);
+    const legend = renderToStaticMarkup(<BandLegend />);
+
+    expect(html).toContain("順番待ち 11:40〜");
+    expect(legend).toContain("予定");
+    expect(legend).toContain("順番待ち");
   });
 });

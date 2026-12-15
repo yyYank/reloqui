@@ -9,6 +9,8 @@ export type Run = {
   taskId: string;
   status: RunStatus;
   startedAt: string;
+  // 巡回が始めた実行の、予定の時刻。手動の実行と、残すようになる前の実行には無い
+  scheduledAt?: string;
   finishedAt?: string;
   archivedAt?: string;
   output?: string;
@@ -22,9 +24,15 @@ export type Run = {
 export class JsonRunStore {
   constructor(private readonly filePath: string) {}
 
-  async start(taskId: string, now = new Date()): Promise<Run> {
+  async start(taskId: string, now = new Date(), scheduledAt?: Date): Promise<Run> {
     const runs = await this.list();
-    const run: Run = { id: randomUUID(), taskId, status: "running", startedAt: now.toISOString() };
+    const run: Run = {
+      id: randomUUID(),
+      taskId,
+      status: "running",
+      startedAt: now.toISOString(),
+      ...(scheduledAt && { scheduledAt: scheduledAt.toISOString() }),
+    };
     await this.save([...runs, run]);
     return run;
   }

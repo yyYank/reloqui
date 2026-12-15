@@ -1,7 +1,7 @@
 import type { JsonRunStore } from "../runs/runStore";
 import { type Runner, runTask } from "../runs/runTask";
 import type { TaskMemoryStore } from "./taskMemory";
-import { isDue } from "./schedule";
+import { isDue, scheduledTimeToday } from "./schedule";
 import type { AgentName, JsonTaskStore } from "./taskStore";
 
 export type RunDueTasksDeps = {
@@ -28,6 +28,7 @@ export async function runDueTasks(
         task,
         { runStore: deps.runStore, runner: deps.runners[task.agent ?? "claude"], memoryStore: deps.memoryStore },
         clock(),
+        scheduledTimeToday(task.schedule, now, task.repeat),
       );
     }
   }

@@ -915,6 +915,17 @@ describe("app", () => {
     expect((await settingsStore.get()).selectedProject).toBe("unclassified");
   });
 
+  // 「今すぐ実行」は予定の時刻に動いたものではないので、予定の時刻を残さないことを検証する
+  it("POST /api/schedules/:id/run の実行には予定の時刻を残さない", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const task = await taskStore.create({ title: "棚卸し", prompt: "p", schedule: "00:00", agent: "codex" });
+
+    await app.request(`/api/schedules/${task.id}/run`, { method: "POST" });
+
+    await vi.waitFor(async () => expect((await runStore.latestByTask(task.id))?.status).toBe("succeeded"));
+    expect(await runStore.latestByTask(task.id)).not.toHaveProperty("scheduledAt");
+  });
+
   // Visualize の切り替えは、一度も選んでいなければオフで、選んだ状態がサーバーに保存され、Settings 画面の保存でも消えないことを検証する
   it("GET・PUT /api/settings/visualize で切り替えの状態を保存する", async () => {
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });

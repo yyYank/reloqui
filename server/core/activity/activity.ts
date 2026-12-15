@@ -17,6 +17,8 @@ type ActivityRun = {
   // 属する Project。null は未分類（Inbox・History と同じく、実行のタスクからたどる）
   projectId: string | null;
   startedAt: string;
+  // 巡回が始めた実行だけが持つ。開始の時刻との差が、待った時間になる
+  scheduledAt?: string;
 };
 
 // agent は、実行中にタスクを削除したときだけ null
@@ -131,6 +133,7 @@ export async function getActivity(
     title: titleOf(run.taskId, tasks),
     projectId: runProjectId(run.taskId, tasks, projects),
     startedAt: run.startedAt,
+    ...(run.scheduledAt && { scheduledAt: run.scheduledAt }),
   });
   return {
     planned: [...scheduled.planned, ...suggesting.planned].sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)),

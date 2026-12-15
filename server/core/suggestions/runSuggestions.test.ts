@@ -67,6 +67,16 @@ describe("runSuggestions", () => {
     ]);
   });
 
+  // 待った時間を画面に出せるように、過ぎた時刻のうちいちばん早いものを、予定の時刻として残すことを検証する
+  it("提案を作った実行に予定の時刻を残す", async () => {
+    await deps.projectStore.create({ name: "reloqui", folders: [{ name: "reloqui", path: dir }] });
+
+    await runSuggestions(deps, new Date(2026, 10, 27, 18, 30));
+
+    const run = await deps.runStore.latestByTask(SUGGEST_TASK_ID);
+    expect(run?.scheduledAt).toBe(new Date(2026, 10, 27, 9, 0).toISOString());
+  });
+
   // 提案をオフにしているとき、またはプロジェクトがないときは作らないことを検証する
   it("オフのときやプロジェクトがないときは作らない", async () => {
     await runSuggestions(deps, new Date(2026, 10, 27, 9, 30));

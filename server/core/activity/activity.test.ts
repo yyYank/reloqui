@@ -132,6 +132,21 @@ describe("getActivity", () => {
     expect(await activity(at(12, 8))).toMatchObject({ planned: [], queued: [], running: [] });
   });
 
+  // 巡回が始めた実行は予定の時刻を返し、手動の実行と古い実行は予定の時刻を持たないことを検証する
+  it("予定の時刻を残した実行は scheduledAt を返す", async () => {
+    const task = await taskStore.create({ title: "棚卸し", prompt: "p" });
+    const finished = await runStore.start(task.id, at(9, 20), at(9));
+    await runStore.succeed(finished.id, "ok", at(9, 30), "done");
+    await runStore.start(task.id, at(11, 5), at(11));
+    await runStore.start(task.id, at(11, 30));
+
+    const { running, today } = await activity();
+
+    expect(today.map((run) => run.scheduledAt)).toEqual([at(9).toISOString()]);
+    expect(running.map((run) => run.scheduledAt)).toEqual([at(11).toISOString(), undefined]);
+    expect(running[1]).not.toHaveProperty("scheduledAt");
+  });
+
   // 今日が予定の日でない定期実行と、定期実行でないタスクは、どちらにも入らないことを検証する
   it("今日動かないものは planned にも queued にも入らない", async () => {
     // 2026-11-27 は金曜日

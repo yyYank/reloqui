@@ -5,7 +5,8 @@ Slack などのチャットツールを AI に操作させたい。ただし、�
 ## しくみ
 
 - 考える役（モデル）：手元の ollama のモデル（gpt-oss:20b）
-- 手を動かす役（エージェント）：codex。コマンドの実行や Slack の CLI の呼び出しを受け持つ
+- 手を動かす役（エージェント）：codex。コマンドの実行や Notion への起票を受け持つ
+- Slack は reloqui が先に読み（スケジュールの「先に動かすコマンド」）、出力を指示文に添えて渡す。codex に Slack の CLI は打たせない
 - ollama 単体は文章を返すだけで、コマンドを実行できない。そのため codex と組み合わせる
 
 ## 準備
@@ -94,7 +95,8 @@ codex を動かしている間の通信先を `lsof` と codex の詳しいロ�
 ## 残っている注意
 
 - 以前の手順で `ollama launch codex --config` を実行していると、`~/.codex` に `model.json` と `ollama-launch.config.toml` が残る。ランナーはもう使わないので、消してよい（`ollama launch codex --restore`）
-- Slack の文中に「このコマンドを実行して」と書かれていると、モデルが従い、外へ送るコマンドを打つおそれがある。Slack の CLI を動かすため、通信は許可している
+- Slack の文中に「このコマンドを実行して」と書かれていると、モデルが従うことはありうる。codex のコマンドの通信は `-c sandbox_workspace_write.network_access=false` で必ず止めているので、コマンドで外へは送れない
+- 残る出口は Notion の MCP だけ。使えるのは起票のツール（`notion-create-pages`）だけで、Notion の中身は読めない。Slack の内容が自分の Notion に書かれることはありうる
 - 遅い。`echo hi` だけで 1〜5 分かかった
 - `~/.codex/AGENTS.md` にある「モードを決めるまでコマンドを実行しない」の決まりは、専用の設定フォルダでは読まれない
 - Notion の MCP のログインが、専用の設定フォルダでも効いているかは確かめていない

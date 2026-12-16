@@ -79,4 +79,15 @@ describe("JsonRunStore", () => {
     });
     expect(await store.get(done.id)).toMatchObject({ status: "succeeded", output: "ok" });
   });
+
+  // 2 件の実行が同時に始まり、同時に終わっても、どちらの結果も runs.json に正しく残ることを検証する
+  it("同時に始まり同時に終わった実行の結果がどちらも残る", async () => {
+    const store = new JsonRunStore(join(dir, "runs.json"));
+
+    const [a, b] = await Promise.all([store.start("task-a"), store.start("task-b")]);
+    await Promise.all([store.succeed(a.id, "A の結果"), store.succeed(b.id, "B の結果")]);
+
+    expect(await store.get(a.id)).toMatchObject({ status: "succeeded", output: "A の結果" });
+    expect(await store.get(b.id)).toMatchObject({ status: "succeeded", output: "B の結果" });
+  });
 });

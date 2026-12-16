@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readJsonArray, writeJson } from "../jsonFile";
+import { readJsonArray, serialize, writeJson } from "../jsonFile";
 import type { Outcome } from "./outcome";
 import type { Worktree } from "./worktree";
 
@@ -30,7 +30,6 @@ export class JsonRunStore {
   constructor(private readonly filePath: string) {}
 
   async start(taskId: string, now = new Date(), scheduledAt?: Date): Promise<Run> {
-    const runs = await this.list();
     const run: Run = {
       id: randomUUID(),
       taskId,
@@ -38,7 +37,7 @@ export class JsonRunStore {
       startedAt: now.toISOString(),
       ...(scheduledAt && { scheduledAt: scheduledAt.toISOString() }),
     };
-    await this.save([...runs, run]);
+    await this.modify((runs) => [...runs, run]);
     return run;
   }
 
@@ -58,16 +57,16 @@ export class JsonRunStore {
 
   // 「進める」で同じ worktree を使った実行がまとめて片付いたことになるよう、場所の同じ実行すべてに付ける
   async markWorktreeRemoved(path: string, now = new Date()): Promise<void> {
-    const runs = await this.list();
-    await this.save(
+    await this.modify((runs) =>
       runs.map((run) => (run.worktree?.path === path ? { ...run, worktreeRemovedAt: now.toISOString() } : run)),
     );
   }
 
   // 片付けたあとに作り直したら、片付けた印を外す
   async markWorktreeRestored(path: string): Promise<void> {
-    const runs = await this.list();
-    await this.save(runs.map((run) => (run.worktree?.path === path ? { ...run, worktreeRemovedAt: undefined } : run)));
+    await this.modify((runs) =>
+      runs.map((run) => (run.worktree?.path === path ? { ...run, worktreeRemovedAt: undefined } : run)),
+    );
   }
 
   async fail(id: string, error: string, now = new Date()): Promise<void> {
@@ -76,16 +75,16 @@ export class JsonRunStore {
 
   // サーバーが止まると実行中の結果を受け取れないので、起動時に中断として片付ける
   async failRunning(error: string, now = new Date()): Promise<number> {
-    const runs = await this.list();
-    const running = runs.filter((run) => run.status === "running");
-    if (running.length > 0) {
-      await this.save(
-        runs.map((run) =>
-          run.status === "running" ? { ...run, status: "failed", finishedAt: now.toISOString(), error } : run,
-        ),
-      );
-    }
-    return running.length;
+    let count = 0;
+    await this.modify((runs) => {
+      count = runs.filter((run) => run.status === "running").length;
+      return count > 0
+        ? runs.map((run) =>
+            run.status === "running" ? { ...run, status: "failed", finishedAt: now.toISOString(), error } : run,
+          )
+        : undefined;
+    });
+    return count;
   }
 
   async archive(id: string, now = new Date()): Promise<void> {
@@ -109,14 +108,21 @@ export class JsonRunStore {
   }
 
   private async update(id: string, patch: Partial<Omit<Run, "id" | "taskId">>): Promise<void> {
-    const runs = await this.list();
-    if (!runs.some((run) => run.id === id)) {
-      throw new Error(`run not found: ${id}`);
-    }
-    await this.save(runs.map((run) => (run.id === id ? { ...run, ...patch } : run)));
+    await this.modify((runs) => {
+      if (!runs.some((run) => run.id === id)) {
+        throw new Error(`run not found: ${id}`);
+      }
+      return runs.map((run) => (run.id === id ? { ...run, ...patch } : run));
+    });
   }
 
-  private async save(runs: Run[]): Promise<void> {
-    await writeJson(this.filePath, runs);
+  // 読んでから書くまでを、同じファイルへのほかの書き換えと重ねずに通す。undefined を返せば書かない
+  private async modify(change: (runs: Run[]) => Run[] | undefined): Promise<void> {
+    await serialize(this.filePath, async () => {
+      const next = change(await this.list());
+      if (next) {
+        await writeJson(this.filePath, next);
+      }
+    });
   }
 }

@@ -27,3 +27,20 @@ export async function writeText(filePath: string, text: string): Promise<void> {
 export async function writeJson(filePath: string, value: unknown): Promise<void> {
   await writeText(filePath, JSON.stringify(value, null, 2));
 }
+
+const queues = new Map<string, Promise<unknown>>();
+
+// 同じファイルを読んでから書くまでを、1 件ずつ順番に通す。並べて動く実行が同時に書くと、片方の更新が消えるため。
+// 前の処理が失敗しても、後ろの処理は動かす
+export function serialize<T>(filePath: string, task: () => Promise<T>): Promise<T> {
+  const previous = queues.get(filePath) ?? Promise.resolve();
+  const next = previous.then(task, task);
+  const settled = next.catch(() => {});
+  queues.set(filePath, settled);
+  settled.then(() => {
+    if (queues.get(filePath) === settled) {
+      queues.delete(filePath);
+    }
+  });
+  return next;
+}

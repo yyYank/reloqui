@@ -559,7 +559,7 @@ function InboxDetail({ item, now, reload }: { item: InboxItem; now: Date; reload
         </div>
       </div>
 
-      {item.worktree && <WorktreeInfo worktree={item.worktree} />}
+      {item.worktree && <WorktreeInfo key={item.id} runId={item.id} worktree={item.worktree} />}
       {item.memoryUpdated && (
         <p className="memory-updated">
           <Brain size={16} />

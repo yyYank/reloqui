@@ -114,7 +114,7 @@ export function HistoryPage({
               <span className={`status ${selected.state}`}>{stateLabels[selected.state]}</span>
               {selected.archived && <span className="status archived">アーカイブ済み</span>}
             </div>
-            {selected.worktree && <WorktreeInfo worktree={selected.worktree} />}
+            {selected.worktree && <WorktreeInfo key={selected.id} runId={selected.id} worktree={selected.worktree} />}
             <div className="summary">
               <h3>出力</h3>
               {selected.body ? (

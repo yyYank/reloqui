@@ -678,9 +678,20 @@ p {
 
 .worktree-info {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
   overflow-wrap: anywhere;
+}
+
+.worktree-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.worktree-pending pre {
+  white-space: pre-wrap;
 }
 
 .memory-updated {

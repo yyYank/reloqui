@@ -26,5 +26,5 @@ export type InboxItem = {
   // 属する Project。null は未分類
   projectId: string | null;
   // worktree で動いた実行の、ブランチと場所
-  worktree?: { path: string; branch: string };
+  worktree?: { path: string; branch: string; removed?: true };
 };

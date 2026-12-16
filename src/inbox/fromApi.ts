@@ -11,7 +11,7 @@ export type ApiInboxEntry = {
   memoryChange?: { before: string; after: string };
   // 属する Project。null は未分類
   projectId: string | null;
-  worktree?: { path: string; branch: string };
+  worktree?: { path: string; branch: string; removed?: true };
   startedAt: string;
   finishedAt: string;
 };

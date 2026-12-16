@@ -1,10 +1,9 @@
-import { runBody } from "../inbox/inbox";
+import { runBody, type WorktreeView, worktreeView } from "../inbox/inbox";
 import { outcomeOf } from "../runs/outcome";
 import type { JsonRunStore, Run } from "../runs/runStore";
 import type { JsonProjectStore } from "../projects/projectStore";
 import { runProjectId } from "../projects/taskProject";
 import type { JsonTaskStore } from "../schedules/taskStore";
-import type { Worktree } from "../runs/worktree";
 
 export type HistoryState = "running" | "done" | "needs-review" | "failed";
 
@@ -17,7 +16,7 @@ export type HistoryEntry = {
   // 属する Project。null は未分類（Inbox と同じく、実行のタスクからたどる）
   projectId: string | null;
   // worktree で動いた実行の、ブランチと場所
-  worktree?: Worktree;
+  worktree?: WorktreeView;
   startedAt: string;
   finishedAt?: string;
 };
@@ -45,7 +44,7 @@ export async function listHistory(
       archived: run.archivedAt !== undefined,
       body: run.status === "running" ? "" : runBody(run),
       projectId: runProjectId(run.taskId, tasks, projects),
-      ...(run.worktree && { worktree: run.worktree }),
+      ...worktreeView(run),
       startedAt: run.startedAt,
       ...(run.finishedAt && { finishedAt: run.finishedAt }),
     }),

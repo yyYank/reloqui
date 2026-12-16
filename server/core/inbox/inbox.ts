@@ -11,7 +11,21 @@ import {
   type Suggestion,
 } from "../suggestions/suggestionStore";
 import type { JsonTaskStore } from "../schedules/taskStore";
-import type { Worktree } from "../runs/worktree";
+
+// 画面に見せる worktree。元のリポジトリは見せず、片付けたかどうかを添える
+export type WorktreeView = { path: string; branch: string; removed?: true };
+
+export function worktreeView(run: Run): { worktree: WorktreeView } | undefined {
+  return (
+    run.worktree && {
+      worktree: {
+        path: run.worktree.path,
+        branch: run.worktree.branch,
+        ...(run.worktreeRemovedAt && { removed: true as const }),
+      },
+    }
+  );
+}
 
 // 人間に見せる実行の本文。成功なら申告の行を除いた出力、失敗ならエラー
 export function runBody(run: Run): string {
@@ -33,7 +47,7 @@ export type InboxEntry = {
   // 属する Project。null は未分類
   projectId: string | null;
   // worktree で動いた実行の、ブランチと場所
-  worktree?: Worktree;
+  worktree?: WorktreeView;
   startedAt: string;
   finishedAt: string;
 };
@@ -90,7 +104,7 @@ export async function listInbox({
       projectId: runProjectId(run.taskId, tasks, projects),
       ...(run.memoryUpdated && { memoryUpdated: true as const }),
       ...(run.memoryUpdated && (await memoryChangeOf(memoryStore, run))),
-      ...(run.worktree && { worktree: run.worktree }),
+      ...worktreeView(run),
       startedAt: run.startedAt,
       finishedAt: run.finishedAt,
     });

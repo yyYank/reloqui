@@ -1502,4 +1502,108 @@ describe("app", () => {
     expect(inbox.worktree).toEqual({ path: "/wt/run", branch: "reloqui/run" });
     expect(history.worktree).toEqual({ path: "/wt/run", branch: "reloqui/run" });
   });
+
+  // 実行の worktree の、受け取っていない変更を返すことを検証する
+  it("GET /api/runs/:id/worktree は受け取っていない変更を返す", async () => {
+    const worktrees = fakeWorktrees({ pending: async () => ({ uncommitted: [" M a.txt"], commits: ["abc 更新"] }) });
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners, worktrees });
+    const task = await taskStore.create({ title: "更新", prompt: "更新して" });
+    const run = await runStore.start(task.id);
+    await runStore.setWorktree(run.id, { path: "/wt/run", branch: "reloqui/run", repoDir: "/repo" });
+    const plain = await runStore.start(task.id);
+
+    const res = await app.request(`/api/runs/${run.id}/worktree`);
+
+    expect(await res.json()).toEqual({
+      path: "/wt/run",
+      branch: "reloqui/run",
+      removed: false,
+      pending: { uncommitted: [" M a.txt"], commits: ["abc 更新"] },
+    });
+    expect((await app.request(`/api/runs/${plain.id}/worktree`)).status).toBe(404);
+    expect((await app.request("/api/runs/missing/worktree")).status).toBe(404);
+  });
+
+  // 受け取っていない変更がなければ片付けられ、Inbox と History に片付け済みの印が付くことを検証する
+  it("POST /api/runs/:id/worktree/remove で片付け、片付け済みの印が付く", async () => {
+    const removed: string[] = [];
+    const worktrees = fakeWorktrees({ remove: async (worktree) => void removed.push(worktree.path) });
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners, worktrees });
+    const task = await taskStore.create({ title: "更新", prompt: "更新して" });
+    const run = await runStore.start(task.id);
+    await runStore.setWorktree(run.id, { path: "/wt/run", branch: "reloqui/run", repoDir: "/repo" });
+    await runStore.succeed(run.id, "更新しました");
+
+    const res = await app.request(`/api/runs/${run.id}/worktree/remove`, { method: "POST" });
+
+    expect(res.status).toBe(204);
+    expect(removed).toEqual(["/wt/run"]);
+    const [inbox] = await (await app.request("/api/inbox")).json();
+    const [history] = await (await app.request("/api/history")).json();
+    expect(inbox.worktree).toEqual({ path: "/wt/run", branch: "reloqui/run", removed: true });
+    expect(history.worktree).toEqual({ path: "/wt/run", branch: "reloqui/run", removed: true });
+  });
+
+  // 受け取っていない変更があるときは、人間が確かめた印なしでは 409 で中身を返して消さず、確かめた印があれば消すことを検証する
+  it("POST /api/runs/:id/worktree/remove は変更があると確かめるまで消さない", async () => {
+    const removed: string[] = [];
+    const pending = { uncommitted: [" M a.txt"], commits: [] };
+    const worktrees = fakeWorktrees({
+      pending: async () => pending,
+      remove: async (worktree) => void removed.push(worktree.path),
+    });
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners, worktrees });
+    const task = await taskStore.create({ title: "更新", prompt: "更新して" });
+    const run = await runStore.start(task.id);
+    await runStore.setWorktree(run.id, { path: "/wt/run", branch: "reloqui/run", repoDir: "/repo" });
+
+    const refused = await app.request(`/api/runs/${run.id}/worktree/remove`, { method: "POST" });
+
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ pending });
+    expect(removed).toEqual([]);
+
+    const confirmed = await app.request(`/api/runs/${run.id}/worktree/remove`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirmed: true }),
+    });
+
+    expect(confirmed.status).toBe(204);
+    expect(removed).toEqual(["/wt/run"]);
+  });
+
+  // 片付けに失敗したときは、理由を返し、片付け済みにしないことを検証する
+  it("POST /api/runs/:id/worktree/remove は失敗の理由を返す", async () => {
+    const worktrees = fakeWorktrees({
+      remove: async () => {
+        throw new Error("worktree を消せません");
+      },
+    });
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners, worktrees });
+    const task = await taskStore.create({ title: "更新", prompt: "更新して" });
+    const run = await runStore.start(task.id);
+    await runStore.setWorktree(run.id, { path: "/wt/run", branch: "reloqui/run", repoDir: "/repo" });
+
+    const res = await app.request(`/api/runs/${run.id}/worktree/remove`, { method: "POST" });
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: expect.stringContaining("worktree を消せません") });
+    expect((await runStore.get(run.id))?.worktreeRemovedAt).toBeUndefined();
+  });
+
+  // アーカイブしても worktree は消えないことを検証する
+  it("アーカイブでは worktree を片付けない", async () => {
+    const removed: string[] = [];
+    const worktrees = fakeWorktrees({ remove: async (worktree) => void removed.push(worktree.path) });
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners, worktrees });
+    const task = await taskStore.create({ title: "更新", prompt: "更新して" });
+    const run = await runStore.start(task.id);
+    await runStore.setWorktree(run.id, { path: "/wt/run", branch: "reloqui/run", repoDir: "/repo" });
+    await runStore.succeed(run.id, "更新しました");
+
+    await app.request(`/api/inbox/${run.id}/archive`, { method: "POST" });
+
+    expect(removed).toEqual([]);
+  });
 });

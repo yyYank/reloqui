@@ -248,6 +248,48 @@ export function createApp({
     return c.body(null, 202);
   });
 
+  // worktree で動いた実行の worktree。片付ける前に、受け取っていない変更を人間が確かめるために使う
+  const runWorktree = async (id: string) => {
+    const run = await runStore.get(id);
+    return run?.worktree && worktrees ? { run, worktree: run.worktree, worktrees } : undefined;
+  };
+
+  app.get("/runs/:id/worktree", async (c) => {
+    const found = await runWorktree(c.req.param("id"));
+    if (!found) {
+      return c.json({ error: "not found" }, 404);
+    }
+    const removed = found.run.worktreeRemovedAt !== undefined;
+    return c.json({
+      path: found.worktree.path,
+      branch: found.worktree.branch,
+      removed,
+      pending: removed ? { uncommitted: [], commits: [] } : await found.worktrees.pending(found.worktree),
+    });
+  });
+
+  // フォルダだけを片付け、ブランチは残す。受け取っていない変更があるときは、人間が確かめた印（confirmed）がなければ消さない
+  app.post("/runs/:id/worktree/remove", async (c) => {
+    const found = await runWorktree(c.req.param("id"));
+    if (!found) {
+      return c.json({ error: "not found" }, 404);
+    }
+    const { confirmed } = ((await c.req.json().catch(() => ({}))) ?? {}) as { confirmed?: unknown };
+    try {
+      const pending = await found.worktrees.pending(found.worktree);
+      if (confirmed !== true && (pending.uncommitted.length > 0 || pending.commits.length > 0)) {
+        return c.json({ error: "受け取っていない変更があります", pending }, 409);
+      }
+      await found.worktrees.remove(found.worktree);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`[reloqui] worktree を片付けられませんでした: ${found.worktree.path}\n${message}`);
+      return c.json({ error: `worktree を片付けられませんでした: ${message}` }, 500);
+    }
+    await runStore.markWorktreeRemoved(found.worktree.path);
+    return c.body(null, 204);
+  });
+
   app.get("/history", async (c) => c.json(await listHistory(taskStore, runStore, projectStore)));
 
   // 進行中の様子。画面が数秒ごとに取り直す

@@ -1606,4 +1606,28 @@ describe("app", () => {
 
     expect(removed).toEqual([]);
   });
+
+  // 同時に動かす数の上限を 1〜10 で変えられ、送らなければ今の値を保ち、範囲外や数でない値は 400 で断ることを検証する
+  it("PUT /api/settings で同時に動かす数の上限を変える", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const put = (body: unknown) =>
+      app.request("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const suggestions = { enabled: true, times: ["09:00"] };
+
+    expect((await put({ suggestions, maxParallelRuns: 5 })).status).toBe(200);
+    expect((await settingsStore.get()).maxParallelRuns).toBe(5);
+
+    expect((await put({ suggestions })).status).toBe(200);
+    expect((await settingsStore.get()).maxParallelRuns).toBe(5);
+
+    expect((await put({ suggestions, maxParallelRuns: 0 })).status).toBe(400);
+    expect((await put({ suggestions, maxParallelRuns: 11 })).status).toBe(400);
+    expect((await put({ suggestions, maxParallelRuns: "3" })).status).toBe(400);
+    expect((await put({ suggestions, maxParallelRuns: 2.5 })).status).toBe(400);
+    expect((await settingsStore.get()).maxParallelRuns).toBe(5);
+  });
 });

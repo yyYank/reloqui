@@ -7,12 +7,12 @@ import { createCodexAgent } from "./core/runs/agents/codexAgent";
 import { createOllamaRunner } from "./core/runs/ollamaRunner";
 import { execWithStdin } from "./core/runs/exec";
 import { LiveOutput } from "./core/runs/liveOutput";
-import { runDueTasks } from "./core/schedules/runDueTasks";
+import { TaskScheduler } from "./core/schedules/runDueTasks";
 import { createAgentRunner } from "./core/runs/runTask";
 import { runSuggestions } from "./core/suggestions/runSuggestions";
 import { JsonProjectStore } from "./core/projects/projectStore";
 import { JsonRunStore } from "./core/runs/runStore";
-import { JsonSettingsStore } from "./core/settings/settingsStore";
+import { defaultMaxParallelRuns, JsonSettingsStore } from "./core/settings/settingsStore";
 import { JsonSuggestionStore } from "./core/suggestions/suggestionStore";
 import { JsonTaskStore } from "./core/schedules/taskStore";
 import { createCommandRunner } from "./core/runs/commandRunner";
@@ -51,20 +51,30 @@ if (interrupted > 0) {
   console.error(`[reloqui] 実行中だった ${interrupted} 件を中断として記録しました`);
 }
 
-// 前回の実行が終わる前に次を始めると JSON の読み書きが競合するので、重ねて動かさない
-let ticking = false;
+// 定期実行は動かし始めるだけで、終わるのは待たない。worktree で動かすタスクは Settings の上限まで並べる
+const scheduler = new TaskScheduler({
+  ...deps,
+  maxParallel: async () => (await settingsStore.get()).maxParallelRuns ?? defaultMaxParallelRuns,
+});
+
+// 提案を作るのは数分かかるので、前の回が終わるまで重ねて動かさない。定期実行を始めるのは待たせない
+let suggesting = false;
 setInterval(async () => {
-  if (ticking) {
-    return;
-  }
-  ticking = true;
   try {
-    await runDueTasks(deps, new Date());
-    await runSuggestions(suggestDeps, new Date());
+    await scheduler.tick(new Date());
   } catch (error) {
     console.error("scheduled work failed", error);
+  }
+  if (suggesting) {
+    return;
+  }
+  suggesting = true;
+  try {
+    await runSuggestions(suggestDeps, new Date());
+  } catch (error) {
+    console.error("suggestions failed", error);
   } finally {
-    ticking = false;
+    suggesting = false;
   }
 }, 60_000);
 

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fakeWorktrees } from "../runs/fakeWorktrees";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { withStatusInstruction } from "../runs/outcome";
-import { runDueTasks } from "./runDueTasks";
+import { runDueTasks, TaskScheduler } from "./runDueTasks";
 import { JsonRunStore } from "../runs/runStore";
 import { createAgentRunner, type Runner } from "../runs/runTask";
 import { withMemory } from "./taskMemory";
@@ -202,5 +202,138 @@ describe("runDueTasks", () => {
     const run = await runStore.latestByTask(task.id);
     expect(cwds).toEqual([`/wt/${run?.id}`]);
     expect(run?.worktree).toEqual({ path: `/wt/${run?.id}`, branch: "b" });
+  });
+
+  describe("TaskScheduler", () => {
+    // 指示文ごとに、終わらせるまで返らないエージェント。動き始めた指示文を順に残す
+    function heldAgent() {
+      const started: string[] = [];
+      const releases = new Map<string, () => void>();
+      const runner = createAgentRunner({
+        ask: (prompt) =>
+          new Promise<string>((resolve) => {
+            const name = prompt.split("\n")[0];
+            started.push(name);
+            releases.set(name, () => resolve("ok"));
+          }),
+      });
+      const release = (name: string) => releases.get(name)?.();
+      return { started, release, runner };
+    }
+
+    const nine = new Date(2026, 10, 27, 9, 30);
+    // 状態が変わるのを待つ。実行の始まりはファイルの読み書きのあとなので、少し待つ
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+    async function setup(tasks: { prompt: string; worktree?: boolean; agent?: "codex" | "ollama" }[]) {
+      const taskStore = new JsonTaskStore(join(dir, "tasks.json"));
+      const runStore = new JsonRunStore(join(dir, "runs.json"));
+      for (const task of tasks) {
+        await taskStore.create({ title: task.prompt, schedule: "09:00", cwd: "/repo", agent: "codex", ...task });
+      }
+      return { taskStore, runStore };
+    }
+
+    // worktree で動かすタスクは、同じ時刻なら並べて動かすことを検証する
+    it("worktree のタスクを並べて動かす", async () => {
+      const { taskStore, runStore } = await setup([
+        { prompt: "A", worktree: true },
+        { prompt: "B", worktree: true },
+      ]);
+      const agent = heldAgent();
+      const scheduler = new TaskScheduler({
+        taskStore,
+        runStore,
+        runners: sameRunners(agent.runner),
+        worktrees: fakeWorktrees(),
+      });
+
+      await scheduler.tick(nine);
+      await settle();
+
+      expect(agent.started).toEqual(["A", "B"]);
+      agent.release("A");
+      agent.release("B");
+      await scheduler.idle();
+    });
+
+    // 同時に動く数が上限を超えず、空きができたあとの巡回で残りを動かすことを検証する
+    it("同時に動く数は上限を超えない", async () => {
+      const { taskStore, runStore } = await setup(["A", "B", "C"].map((prompt) => ({ prompt, worktree: true })));
+      const agent = heldAgent();
+      const scheduler = new TaskScheduler({
+        taskStore,
+        runStore,
+        runners: sameRunners(agent.runner),
+        worktrees: fakeWorktrees(),
+        maxParallel: async () => 2,
+      });
+
+      await scheduler.tick(nine);
+      await settle();
+      expect(agent.started).toEqual(["A", "B"]);
+
+      agent.release("A");
+      await settle();
+      await scheduler.tick(nine);
+      await settle();
+      expect(agent.started).toEqual(["A", "B", "C"]);
+
+      agent.release("B");
+      agent.release("C");
+      await scheduler.idle();
+    });
+
+    // 1 件が止まっていても、ほかの worktree の実行は終わって結果が残り、同じタスクは重ねて動かさないことを検証する
+    it("止まった実行があってもほかの実行は進み、同じタスクを重ねない", async () => {
+      const { taskStore, runStore } = await setup([
+        { prompt: "A", worktree: true },
+        { prompt: "B", worktree: true },
+      ]);
+      const agent = heldAgent();
+      const scheduler = new TaskScheduler({
+        taskStore,
+        runStore,
+        runners: sameRunners(agent.runner),
+        worktrees: fakeWorktrees(),
+      });
+
+      await scheduler.tick(nine);
+      await settle();
+      agent.release("B");
+      await settle();
+      await scheduler.tick(new Date(2026, 10, 27, 9, 31));
+      await settle();
+
+      const runs = await runStore.list();
+      expect(runs.map((run) => run.status).sort()).toEqual(["running", "succeeded"]);
+      expect(agent.started).toEqual(["A", "B"]);
+
+      agent.release("A");
+      await scheduler.idle();
+    });
+
+    // worktree を使わないタスクと ollama のタスクは、いままでどおり 1 件ずつ動かすことを検証する
+    it("worktree を使わないタスクと ollama は 1 件ずつ動かす", async () => {
+      const { taskStore, runStore } = await setup([{ prompt: "A" }, { prompt: "B", worktree: true, agent: "ollama" }]);
+      const agent = heldAgent();
+      const scheduler = new TaskScheduler({
+        taskStore,
+        runStore,
+        runners: sameRunners(agent.runner),
+        worktrees: fakeWorktrees(),
+      });
+
+      await scheduler.tick(nine);
+      await settle();
+      expect(agent.started).toEqual(["A"]);
+
+      agent.release("A");
+      await settle();
+      expect(agent.started).toEqual(["A", "B"]);
+
+      agent.release("B");
+      await scheduler.idle();
+    });
   });
 });

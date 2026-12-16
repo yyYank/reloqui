@@ -11,7 +11,11 @@ export type Settings = {
   selectedProject?: string;
   // Inbox に進行中の様子を出すかどうか。未保存ならオフ
   visualize?: boolean;
+  // worktree で動かす定期実行を、同時にいくつまで動かすか。未保存なら 3。手動の実行は数えない
+  maxParallelRuns?: number;
 };
+
+export const defaultMaxParallelRuns = 3;
 
 export const defaultSettings: Settings = {
   suggestions: { enabled: true, times: ["09:00", "18:00"] },
@@ -45,9 +49,10 @@ function parseAllowedCommands(allowed: unknown): string[] | undefined {
 
 // 時刻は重複を除いて早い順に並べる。許可するコマンドを送らなければ今の一覧を保つ
 export function parseSettings(body: unknown, current: Settings): Settings | undefined {
-  const { suggestions, commands } = (body ?? {}) as {
+  const { suggestions, commands, maxParallelRuns } = (body ?? {}) as {
     suggestions?: Record<string, unknown>;
     commands?: { allowed?: unknown };
+    maxParallelRuns?: unknown;
   };
   const times = suggestions?.times;
   if (typeof suggestions?.enabled !== "boolean" || !Array.isArray(times) || !times.every(isTime)) {
@@ -57,11 +62,20 @@ export function parseSettings(body: unknown, current: Settings): Settings | unde
   if (!allowed) {
     return undefined;
   }
+  // 送らなければ今の値を保つ
+  const parallel = maxParallelRuns === undefined ? current.maxParallelRuns : maxParallelRuns;
+  if (
+    parallel !== undefined &&
+    !(Number.isInteger(parallel) && (parallel as number) >= 1 && (parallel as number) <= 10)
+  ) {
+    return undefined;
+  }
   return {
     suggestions: { enabled: suggestions.enabled, times: [...new Set(times)].sort() },
     commands: { allowed },
     // 選んでいる Project と Visualize の切り替えは Settings 画面では変えないので、今の値を保つ
     ...(current.selectedProject !== undefined && { selectedProject: current.selectedProject }),
     ...(current.visualize !== undefined && { visualize: current.visualize }),
+    ...(parallel !== undefined && { maxParallelRuns: parallel as number }),
   };
 }

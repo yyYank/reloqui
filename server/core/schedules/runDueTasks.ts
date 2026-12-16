@@ -14,13 +14,27 @@ export type RunDueTasksDeps = {
   liveOutput?: LiveOutput;
   // worktree で動かすタスクの worktree を作る
   worktrees?: Worktrees;
+  // worktree で動かす実行を、同時にいくつまで動かすか。省略すると 3
+  maxParallel?: () => Promise<number>;
 };
 
-// 巡回のたびに、時刻が来たタスクを動かす。動かし始めた実行は idle() で待てる
+const defaultMaxParallel = 3;
+
+// worktree に分かれた実行は作業フォルダがぶつからないので並べる。手元の ollama は並べると遅くなるので並べない
+function canRunInParallel(task: Task): boolean {
+  return task.worktree === true && task.agent !== "ollama" && task.agent !== "command";
+}
+
+// 巡回のたびに、時刻が来たタスクを動かし始める。終わるのは待たないので、1 件が止まってもほかの実行は進む。
+// worktree で動かすタスクは上限まで並べ、それ以外はいままでどおり 1 件ずつ順に動かす。動かし始めた実行は idle() で待てる
 export class TaskScheduler {
   // 動かすと決めてから終わるまでのタスク。同じタスクを重ねて動かさないために持つ
   private readonly inFlight = new Set<string>();
   private readonly pending = new Set<Promise<void>>();
+  private parallelCount = 0;
+  private serialBusy = false;
+  // 巡回が重なると、同じタスクを両方が「時刻が来た」と見て二重に動かすので、重ねない
+  private ticking = false;
 
   constructor(
     private readonly deps: RunDueTasksDeps,
@@ -29,9 +43,41 @@ export class TaskScheduler {
 
   // 時刻が来たかどうかは巡回を始めた時刻（now）で決める
   async tick(now: Date): Promise<void> {
+    if (this.ticking) {
+      return;
+    }
+    this.ticking = true;
+    try {
+      await this.launch(now);
+    } finally {
+      this.ticking = false;
+    }
+  }
+
+  private async launch(now: Date): Promise<void> {
     const due = await this.dueTasks(now);
-    if (due.length > 0) {
-      this.track(this.runInOrder(due, now));
+    const max = (await this.deps.maxParallel?.()) ?? defaultMaxParallel;
+    // 上限を超えた分は、時刻が来たまま残るので、空きができたあとの巡回で動かす
+    for (const task of due.filter(canRunInParallel)) {
+      if (this.parallelCount >= max) {
+        break;
+      }
+      this.parallelCount++;
+      this.inFlight.add(task.id);
+      this.track(
+        this.runOne(task, now).finally(() => {
+          this.parallelCount--;
+        }),
+      );
+    }
+    const serial = due.filter((task) => !canRunInParallel(task));
+    if (serial.length > 0 && !this.serialBusy) {
+      this.serialBusy = true;
+      this.track(
+        this.runInOrder(serial, now).finally(() => {
+          this.serialBusy = false;
+        }),
+      );
     }
   }
 

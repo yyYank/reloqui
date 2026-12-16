@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fakeWorktrees } from "../runs/fakeWorktrees";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { withStatusInstruction } from "../runs/outcome";
 import { runDueTasks } from "./runDueTasks";
@@ -192,7 +193,9 @@ describe("runDueTasks", () => {
         return "ok";
       },
     });
-    const worktrees = { create: async (_repoDir: string, runId: string) => ({ path: `/wt/${runId}`, branch: "b" }) };
+    const worktrees = fakeWorktrees({
+      create: async (_repoDir: string, runId: string) => ({ path: `/wt/${runId}`, branch: "b" }),
+    });
 
     await runDueTasks({ taskStore, runStore, runners: sameRunners(runner), worktrees }, new Date(2026, 10, 27, 9, 30));
 

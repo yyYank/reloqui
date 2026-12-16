@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fakeWorktrees } from "./core/runs/fakeWorktrees";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type AppDeps, createApp as createRawApp } from "./app";
 import { continuationPrompt } from "./core/inbox/continuation";
@@ -1427,7 +1428,9 @@ describe("app", () => {
         return "ok";
       },
     });
-    const worktrees = { create: async (_repoDir: string, runId: string) => ({ path: `/wt/${runId}`, branch: "b" }) };
+    const worktrees = fakeWorktrees({
+      create: async (_repoDir: string, runId: string) => ({ path: `/wt/${runId}`, branch: "b" }),
+    });
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners, worktrees });
     const task = await taskStore.create({
       title: "更新",
@@ -1456,12 +1459,12 @@ describe("app", () => {
       },
     });
     let created = false;
-    const worktrees = {
+    const worktrees = fakeWorktrees({
       create: async () => {
         created = true;
         return { path: "/wt/new", branch: "new" };
       },
-    };
+    });
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners, worktrees });
     const task = await taskStore.create({
       title: "更新",

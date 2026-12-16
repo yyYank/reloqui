@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fakeWorktrees } from "./fakeWorktrees";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ExecOptions } from "./exec";
 import { LiveOutput } from "./liveOutput";
@@ -294,12 +295,12 @@ describe("runTask", () => {
   it("worktree で動かすタスクは作った worktree で動き、記録にブランチと場所が残る", async () => {
     const runStore = new JsonRunStore(join(dir, "runs.json"));
     const created: unknown[] = [];
-    const worktrees = {
+    const worktrees = fakeWorktrees({
       create: async (repoDir: string, runId: string) => {
         created.push({ repoDir, runId });
         return { path: `/wt/${runId}`, branch: `reloqui/${runId}` };
       },
-    };
+    });
     const cwds: (string | undefined)[] = [];
     const runner = createAgentRunner({
       ask: async (_prompt: string, options: ExecOptions) => {
@@ -324,11 +325,11 @@ describe("runTask", () => {
   // worktree を作れなかったときは、エージェントを動かさずに実行を失敗にし、ログにも出すことを検証する
   it("worktree を作れなければ実行が失敗になりログに出る", async () => {
     const runStore = new JsonRunStore(join(dir, "runs.json"));
-    const worktrees = {
+    const worktrees = fakeWorktrees({
       create: async (): Promise<never> => {
         throw new Error("作業フォルダが git リポジトリではありません");
       },
-    };
+    });
     let asked = false;
     const runner = createAgentRunner({
       ask: async () => {
@@ -355,12 +356,12 @@ describe("runTask", () => {
   it("前の実行の worktree を渡すと新しく作らずにそこで動く", async () => {
     const runStore = new JsonRunStore(join(dir, "runs.json"));
     let created = false;
-    const worktrees = {
+    const worktrees = fakeWorktrees({
       create: async () => {
         created = true;
         return { path: "/wt/new", branch: "reloqui/new" };
       },
-    };
+    });
     const cwds: (string | undefined)[] = [];
     const runner = createAgentRunner({
       ask: async (_prompt: string, options: ExecOptions) => {

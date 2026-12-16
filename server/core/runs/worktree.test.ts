@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -43,7 +44,7 @@ describe("createGitWorktrees", () => {
 
     const worktree = await worktrees.create(work, "run-1");
 
-    expect(worktree).toEqual({ path: join(dir, "worktrees", "run-1"), branch: "reloqui/run-1" });
+    expect(worktree).toEqual({ path: join(dir, "worktrees", "run-1"), branch: "reloqui/run-1", repoDir: work });
     expect(await readFile(join(worktree.path, "a.txt"), "utf8")).toBe("2\n");
     expect(git(worktree.path, "branch", "--show-current")).toBe("reloqui/run-1");
   });
@@ -78,5 +79,69 @@ describe("createGitWorktrees", () => {
     await expect(createGitWorktrees(join(dir, "worktrees")).create(work, "run-1")).rejects.toThrow(
       "git remote set-head origin --auto",
     );
+  });
+
+  // 何も変えていない worktree は、受け取っていない変更がないと答えることを検証する
+  it("何も変えていなければ受け取っていない変更はない", async () => {
+    const worktrees = createGitWorktrees(join(dir, "worktrees"));
+    const worktree = await worktrees.create(work, "run-1");
+
+    expect(await worktrees.pending(worktree)).toEqual({ uncommitted: [], commits: [] });
+  });
+
+  // commit していない変更と、どのリモートにもないコミットを、受け取っていない変更として返すことを検証する
+  it("commit していない変更とリモートにないコミットを返す", async () => {
+    const worktrees = createGitWorktrees(join(dir, "worktrees"));
+    const worktree = await worktrees.create(work, "run-1");
+    await writeFile(join(worktree.path, "b.txt"), "新しい\n");
+    git(worktree.path, "add", "b.txt");
+    git(worktree.path, "commit", "-m", "b を足す");
+    await writeFile(join(worktree.path, "a.txt"), "書きかけ\n");
+
+    const pending = await worktrees.pending(worktree);
+
+    expect(pending.uncommitted).toEqual([" M a.txt"]);
+    expect(pending.commits).toEqual([expect.stringContaining("b を足す")]);
+  });
+
+  // 片付けると、フォルダと git worktree の登録が消え、ブランチは残ることを検証する
+  it("片付けるとフォルダと登録が消えてブランチは残る", async () => {
+    const worktrees = createGitWorktrees(join(dir, "worktrees"));
+    const worktree = await worktrees.create(work, "run-1");
+    await writeFile(join(worktree.path, "a.txt"), "書きかけ\n");
+
+    await worktrees.remove(worktree);
+
+    expect(existsSync(worktree.path)).toBe(false);
+    expect(git(work, "worktree", "list")).not.toContain("run-1");
+    expect(git(work, "branch", "--list", "reloqui/run-1")).toContain("reloqui/run-1");
+  });
+
+  // すでにフォルダがない worktree を片付けても失敗せず、登録が消え、変更なしと答えることを検証する
+  it("フォルダがない worktree を片付けても失敗しない", async () => {
+    const worktrees = createGitWorktrees(join(dir, "worktrees"));
+    const worktree = await worktrees.create(work, "run-1");
+    await rm(worktree.path, { recursive: true, force: true });
+
+    expect(await worktrees.pending(worktree)).toEqual({ uncommitted: [], commits: [] });
+    await worktrees.remove(worktree);
+
+    expect(git(work, "worktree", "list")).not.toContain("run-1");
+  });
+
+  // 片付けたあとに作り直すと、残したブランチのコミットが入った worktree が同じ場所にできることを検証する
+  it("片付けた worktree をブランチから作り直す", async () => {
+    const worktrees = createGitWorktrees(join(dir, "worktrees"));
+    const worktree = await worktrees.create(work, "run-1");
+    await writeFile(join(worktree.path, "b.txt"), "新しい\n");
+    git(worktree.path, "add", "b.txt");
+    git(worktree.path, "commit", "-m", "b を足す");
+    await worktrees.remove(worktree);
+
+    await worktrees.restore(worktree);
+    await worktrees.restore(worktree);
+
+    expect(await readFile(join(worktree.path, "b.txt"), "utf8")).toBe("新しい\n");
+    expect(git(worktree.path, "branch", "--show-current")).toBe("reloqui/run-1");
   });
 });

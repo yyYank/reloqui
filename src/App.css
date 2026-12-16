@@ -676,6 +676,13 @@ p {
   color: var(--done-text);
 }
 
+.worktree-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
 .memory-updated {
   display: flex;
   align-items: center;

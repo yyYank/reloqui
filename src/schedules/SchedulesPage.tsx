@@ -239,6 +239,7 @@ export function SchedulesPage({ selectedProject }: { selectedProject: string }) 
                     <span className="inbox-row-title">{entry.title}</span>
                     <span className="agent-badge">{entry.agent}</span>
                     <span className="agent-badge">{projectLabel(entry.projectId ?? null, projects)}</span>
+                    {entry.worktree && <span className="agent-badge">worktree</span>}
                   </span>
                   <span className="inbox-row-excerpt">
                     {repeatLabel(entry.repeat, entry.schedule)}・{entry.cwd ?? "作業フォルダ未設定"}
@@ -448,6 +449,17 @@ export function SchedulesPage({ selectedProject }: { selectedProject: string }) 
                 onChange={(e) => setForm({ ...form, cwd: e.target.value })}
                 placeholder="/Users/you/ghq/github.com/you/project"
               />
+            </label>
+          )}
+          {!isCommand(form.agent) && (
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={form.worktree}
+                onChange={(e) => setForm({ ...form, worktree: e.target.checked })}
+              />
+              worktree
+              で動かす（実行のたびに、リモートのデフォルトブランチから新しいブランチを作る。作業フォルダは変えない）
             </label>
           )}
           {error && <p className="form-error">{error}</p>}

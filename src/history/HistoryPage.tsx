@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { renderMarkdown } from "../markdown/renderMarkdown";
 import { ALL_PROJECTS, matchesProject } from "../projects/projectFilter";
 import { projectLabel } from "../schedules/folderChoice";
+import { type WorktreeView, WorktreeInfo } from "../worktree/WorktreeInfo";
 import { runTimeLabel } from "./runTimeLabel";
 
 type HistoryState = "running" | "done" | "needs-review" | "failed";
@@ -15,6 +16,8 @@ type HistoryEntry = {
   body: string;
   // 属する Project。null は未分類
   projectId: string | null;
+  // worktree で動いた実行の、ブランチと場所
+  worktree?: WorktreeView;
   startedAt: string;
   finishedAt?: string;
 };
@@ -111,6 +114,7 @@ export function HistoryPage({
               <span className={`status ${selected.state}`}>{stateLabels[selected.state]}</span>
               {selected.archived && <span className="status archived">アーカイブ済み</span>}
             </div>
+            {selected.worktree && <WorktreeInfo worktree={selected.worktree} />}
             <div className="summary">
               <h3>出力</h3>
               {selected.body ? (

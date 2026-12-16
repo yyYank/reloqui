@@ -85,4 +85,22 @@ describe("fromApi", () => {
 
     expect(item).toMatchObject({ id: "s-1", kind: "suggestion", status: "suggestion", excerpt: "止まっている" });
   });
+
+  // worktree で動いた実行のブランチと場所を、画面の項目に引き継ぐことを検証する
+  it("worktree のブランチと場所を引き継ぐ", () => {
+    const item = fromApi({
+      id: "run-3",
+      kind: "run",
+      title: "依存の更新",
+      status: "done",
+      body: "更新しました",
+      canContinue: true,
+      projectId: null,
+      worktree: { path: "/wt/run-3", branch: "reloqui/run-3" },
+      startedAt: "2026-11-27T08:00:00.000Z",
+      finishedAt: "2026-11-27T08:02:00.000Z",
+    });
+
+    expect(item.worktree).toEqual({ path: "/wt/run-3", branch: "reloqui/run-3" });
+  });
 });

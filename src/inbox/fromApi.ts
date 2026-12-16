@@ -11,6 +11,7 @@ export type ApiInboxEntry = {
   memoryChange?: { before: string; after: string };
   // 属する Project。null は未分類
   projectId: string | null;
+  worktree?: { path: string; branch: string };
   startedAt: string;
   finishedAt: string;
 };
@@ -31,5 +32,6 @@ export function fromApi(entry: ApiInboxEntry): InboxItem {
     memoryUpdated: entry.memoryUpdated === true,
     projectId: entry.projectId ?? null,
     ...(entry.memoryChange && { memoryChange: entry.memoryChange }),
+    ...(entry.worktree && { worktree: entry.worktree }),
   };
 }

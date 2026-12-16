@@ -32,6 +32,11 @@ describe("emptyForm", () => {
   it("Project は未分類にする", () => {
     expect(emptyForm.projectId).toBeNull();
   });
+
+  // 新規登録のフォームは、いままでどおり作業フォルダで動かす（worktree はオフ）ことを検証する
+  it("worktree はオフにする", () => {
+    expect(emptyForm.worktree).toBe(false);
+  });
 });
 
 describe("toForm", () => {
@@ -71,7 +76,23 @@ describe("toForm", () => {
       repeat: { type: "weekly", weekday: 1 },
       ollama: defaultOllamaSettings,
       projectId: null,
+      worktree: false,
     });
+  });
+
+  // worktree で動かす設定を、編集フォームの値に引き継ぐことを検証する
+  it("worktree で動かす設定を引き継ぐ", () => {
+    expect(
+      toForm({
+        id: "task-1",
+        title: "依存の更新",
+        prompt: "更新して",
+        schedule: "09:00",
+        agent: "codex",
+        repeat: { type: "daily" },
+        worktree: true,
+      }).worktree,
+    ).toBe(true);
   });
 
   // 保存済みの ollama の設定（先に動かすコマンドを含む）を編集フォームに読み込み、既定値で上書きしないことを検証する
@@ -111,6 +132,7 @@ describe("duplicateForm", () => {
       repeat: { type: "daily" as const },
       ollama: defaultOllamaSettings,
       projectId: "p1",
+      worktree: false,
     };
 
     expect(duplicateForm(form)).toEqual({ ...form, title: "Notion看板の同期（コピー）" });

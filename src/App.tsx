@@ -39,6 +39,7 @@ import { useBump } from "./visualize/useBump";
 import { useActivity } from "./visualize/useActivity";
 import { useVisualize } from "./visualize/useVisualize";
 import { VisualizeToggle } from "./visualize/VisualizeToggle";
+import { WorktreeInfo } from "./worktree/WorktreeInfo";
 import "./visualize/visualize.css";
 
 const navItems: { route: Route; label: string; icon: LucideIcon }[] = [
@@ -558,6 +559,7 @@ function InboxDetail({ item, now, reload }: { item: InboxItem; now: Date; reload
         </div>
       </div>
 
+      {item.worktree && <WorktreeInfo worktree={item.worktree} />}
       {item.memoryUpdated && (
         <p className="memory-updated">
           <Brain size={16} />

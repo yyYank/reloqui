@@ -1,11 +1,14 @@
 import { Plus, Save, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { addCommand, removeCommand } from "./commands";
+import { defaultMaxParallelRuns, parseMaxParallelRuns } from "./parallel";
 import { addTime, removeTime } from "./times";
 
 type Settings = {
   suggestions: { enabled: boolean; times: string[] };
   commands: { allowed: string[] };
+  // 未保存なら既定値（3）
+  maxParallelRuns?: number;
 };
 
 export function SettingsPage() {
@@ -142,6 +145,26 @@ export function SettingsPage() {
             </button>
           </div>
         </div>
+      </div>
+
+      <div className="settings-section">
+        <h2>同時に動かす数</h2>
+        <p className="muted">
+          worktree で動かすスケジュールは、ここまで並べて動かします（1〜10）。worktree を使わないスケジュールと ollama
+          は、いままでどおり 1 件ずつ動かします。今すぐ実行・進めるは数えません。
+        </p>
+        <input
+          type="number"
+          min={1}
+          max={10}
+          defaultValue={settings.maxParallelRuns ?? defaultMaxParallelRuns}
+          onChange={(e) => {
+            const value = parseMaxParallelRuns(e.target.value);
+            if (value !== undefined) {
+              setSettings({ ...settings, maxParallelRuns: value });
+            }
+          }}
+        />
 
         {error && <p className="form-error">{error}</p>}
         {notice && <p className="form-notice">{notice}</p>}

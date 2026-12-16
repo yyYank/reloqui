@@ -19,7 +19,7 @@ export interface Worktrees {
   restore(worktree: Worktree): Promise<void>;
 }
 
-// git の準備は数秒で終わる。通信が止まったときに実行全体の 30 分を待たないよう、短く打ち切る
+// git の準備は数秒で終わる。通信が止まったときに実行全体の 60 分を待たないよう、短く打ち切る
 const gitTimeoutMs = 2 * 60_000;
 
 // 失敗の理由に、人間がする直し方を添える

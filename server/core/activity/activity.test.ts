@@ -45,14 +45,14 @@ describe("getActivity", () => {
       startedAt: at(11).toISOString(),
     };
 
-    expect(await activity()).toMatchObject({ running: [{ ...common, agent: "codex" }], today: [], timeoutMinutes: 30 });
+    expect(await activity()).toMatchObject({ running: [{ ...common, agent: "codex" }], today: [], timeoutMinutes: 60 });
 
     await runStore.succeed(run.id, "終わりました\nRELOQUI_STATUS: done", at(11, 5), "done");
 
     expect(await activity()).toMatchObject({
       running: [],
       today: [{ ...common, state: "done", finishedAt: at(11, 5).toISOString() }],
-      timeoutMinutes: 30,
+      timeoutMinutes: 60,
     });
   });
 

@@ -840,7 +840,7 @@ describe("app", () => {
         { id: run.id, taskId: task.id, title: "棚卸し", projectId: null, agent: "codex", startedAt: run.startedAt },
       ],
       today: [],
-      timeoutMinutes: 30,
+      timeoutMinutes: 60,
     });
   });
 

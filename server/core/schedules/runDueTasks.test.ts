@@ -173,4 +173,31 @@ describe("runDueTasks", () => {
 
     expect(prompts).toEqual([withStatusInstruction(withMemory("棚卸しして", "報告は 3 行以内で書く"))]);
   });
+
+  // worktree で動かすタスクは、巡回から動かしても worktree の中で動き、記録に残ることを検証する
+  it("worktree で動かすタスクは巡回でも worktree で動く", async () => {
+    const taskStore = new JsonTaskStore(join(dir, "tasks.json"));
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const task = await taskStore.create({
+      title: "依存の更新",
+      prompt: "更新して",
+      schedule: "09:00",
+      cwd: "/repo",
+      worktree: true,
+    });
+    const cwds: (string | undefined)[] = [];
+    const runner = createAgentRunner({
+      ask: async (_prompt, options) => {
+        cwds.push(options.cwd);
+        return "ok";
+      },
+    });
+    const worktrees = { create: async (_repoDir: string, runId: string) => ({ path: `/wt/${runId}`, branch: "b" }) };
+
+    await runDueTasks({ taskStore, runStore, runners: sameRunners(runner), worktrees }, new Date(2026, 10, 27, 9, 30));
+
+    const run = await runStore.latestByTask(task.id);
+    expect(cwds).toEqual([`/wt/${run?.id}`]);
+    expect(run?.worktree).toEqual({ path: `/wt/${run?.id}`, branch: "b" });
+  });
 });

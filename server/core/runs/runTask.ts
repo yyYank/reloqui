@@ -6,6 +6,7 @@ import type { JsonRunStore, Run } from "./runStore";
 import type { Task } from "../schedules/taskStore";
 import { extractMemory, type TaskMemoryStore, withMemory } from "../schedules/taskMemory";
 import { isCommand } from "./commandRunner";
+import type { Worktree, Worktrees } from "./worktree";
 
 // タスクをどう実行するか。AI に頼むか、コマンドを直接動かすかは実装ごとに決める
 export type RunResult = { output: string; outcome: Outcome };
@@ -33,11 +34,33 @@ export type RunTaskDeps = {
   // 省略すると途中の出力を持たない
   liveOutput?: LiveOutput;
   logError?: (message: string) => void;
+  // worktree で動かすタスクの worktree を作る。省略すると worktree で動かすタスクは失敗する
+  worktrees?: Worktrees;
+  // 「進める」で続きを頼むときだけ渡す。前の実行の worktree で動かす
+  reuseWorktree?: Worktree;
 };
+
+// worktree で動かすなら、前の実行の worktree か、作業フォルダから新しく作った worktree を返す
+async function prepareWorktree(
+  task: Task,
+  runId: string,
+  { worktrees, reuseWorktree }: Pick<RunTaskDeps, "worktrees" | "reuseWorktree">,
+): Promise<Worktree | undefined> {
+  if (reuseWorktree) {
+    return reuseWorktree;
+  }
+  if (!task.worktree) {
+    return undefined;
+  }
+  if (!worktrees || !task.cwd) {
+    throw new Error("worktree で動かすには、作業フォルダの指定が必要です");
+  }
+  return worktrees.create(task.cwd, runId);
+}
 
 export async function runTask(
   task: Task,
-  { runStore, runner, memoryStore, liveOutput, logError = console.error }: RunTaskDeps,
+  { runStore, runner, memoryStore, liveOutput, logError = console.error, worktrees, reuseWorktree }: RunTaskDeps,
   now = new Date(),
   // 巡回から動かすときだけ渡す
   scheduledAt?: Date,
@@ -48,6 +71,11 @@ export async function runTask(
     ...(liveOutput && { onOutput: (text) => liveOutput.append(run.id, text) }),
   };
   try {
+    const worktree = await prepareWorktree(task, run.id, { worktrees, reuseWorktree });
+    if (worktree) {
+      await runStore.setWorktree(run.id, worktree);
+      options.cwd = worktree.path;
+    }
     // command は AI を介さないので、記憶を添える相手も、記憶を書く相手もいない
     if (isCommand(task.agent) || !memoryStore) {
       liveOutput?.begin(run.id, withStatusInstruction(task.prompt));

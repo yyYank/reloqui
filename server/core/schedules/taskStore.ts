@@ -20,6 +20,8 @@ export type Task = {
   ollama?: OllamaSettings;
   // 属する Project。null は未分類。項目がないのは、Project を持たせる前に登録したタスク
   projectId?: string | null;
+  // true なら、実行のたびに作業フォルダのリポジトリから worktree を作り、その中で動かす。AI のランナーだけ
+  worktree?: boolean;
 };
 
 export type NewTask = Omit<Task, "id">;

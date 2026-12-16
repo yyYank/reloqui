@@ -11,6 +11,7 @@ import {
   type Suggestion,
 } from "../suggestions/suggestionStore";
 import type { JsonTaskStore } from "../schedules/taskStore";
+import type { Worktree } from "../runs/worktree";
 
 // 人間に見せる実行の本文。成功なら申告の行を除いた出力、失敗ならエラー
 export function runBody(run: Run): string {
@@ -31,6 +32,8 @@ export type InboxEntry = {
   memoryChange?: { before: string; after: string };
   // 属する Project。null は未分類
   projectId: string | null;
+  // worktree で動いた実行の、ブランチと場所
+  worktree?: Worktree;
   startedAt: string;
   finishedAt: string;
 };
@@ -87,6 +90,7 @@ export async function listInbox({
       projectId: runProjectId(run.taskId, tasks, projects),
       ...(run.memoryUpdated && { memoryUpdated: true as const }),
       ...(run.memoryUpdated && (await memoryChangeOf(memoryStore, run))),
+      ...(run.worktree && { worktree: run.worktree }),
       startedAt: run.startedAt,
       finishedAt: run.finishedAt,
     });

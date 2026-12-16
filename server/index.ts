@@ -17,6 +17,7 @@ import { JsonSuggestionStore } from "./core/suggestions/suggestionStore";
 import { JsonTaskStore } from "./core/schedules/taskStore";
 import { createCommandRunner } from "./core/runs/commandRunner";
 import { FileTaskMemoryStore } from "./core/schedules/taskMemory";
+import { createGitWorktrees } from "./core/runs/worktree";
 
 const port = 13100;
 const dataDir = join(process.cwd(), "data");
@@ -40,6 +41,7 @@ const deps = {
   },
   memoryStore: new FileTaskMemoryStore(join(dataDir, "memory")),
   liveOutput: new LiveOutput(),
+  worktrees: createGitWorktrees(join(dataDir, "worktrees")),
 };
 
 const suggestDeps = { ...deps, exec: execWithStdin, agent: createCodexAgent(execWithStdin, { readOnly: true }) };

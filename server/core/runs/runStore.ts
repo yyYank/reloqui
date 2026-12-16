@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readJsonArray, writeJson } from "../jsonFile";
 import type { Outcome } from "./outcome";
+import type { Worktree } from "./worktree";
 
 export type RunStatus = "running" | "succeeded" | "failed";
 
@@ -19,6 +20,8 @@ export type Run = {
   // この実行の出力から、タスクの記憶を置き換えた
   memoryUpdated?: true;
   error?: string;
+  // worktree で動かした実行の、ブランチと場所
+  worktree?: Worktree;
 };
 
 export class JsonRunStore {
@@ -45,6 +48,10 @@ export class JsonRunStore {
       ...(outcome && { outcome }),
       ...(memoryUpdated && { memoryUpdated: true as const }),
     });
+  }
+
+  async setWorktree(id: string, worktree: Worktree): Promise<void> {
+    await this.update(id, { worktree });
   }
 
   async fail(id: string, error: string, now = new Date()): Promise<void> {

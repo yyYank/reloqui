@@ -84,7 +84,7 @@ function parseRepeat(value: unknown): Repeat | undefined {
 }
 
 export function parseNewSchedule(body: unknown): NewTask | undefined {
-  const { title, prompt, schedule, agent, cwd, repeat, projectId } = (body ?? {}) as Record<string, unknown>;
+  const { title, prompt, schedule, agent, cwd, repeat, projectId, worktree } = (body ?? {}) as Record<string, unknown>;
   if (!isFilled(title) || !isFilled(prompt) || !isTime(schedule) || !isFilled(cwd)) {
     return undefined;
   }
@@ -107,6 +107,8 @@ export function parseNewSchedule(body: unknown): NewTask | undefined {
     cwd,
     repeat: parsedRepeat,
     projectId: projectId ?? null,
+    // worktree で動かすのは AI のランナーだけ。command は作業フォルダで動かす
+    ...(worktree === true && agent !== "command" && { worktree: true }),
   };
   if (agent !== "ollama") {
     return task;

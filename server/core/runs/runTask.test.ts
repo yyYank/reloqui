@@ -289,4 +289,94 @@ describe("runTask", () => {
     expect(await memoryStore.read("task-1")).toBeUndefined();
     expect(await runStore.get(run.id)).toMatchObject({ output });
   });
+
+  // worktree で動かすタスクは、作業フォルダから実行ごとの worktree を作り、その中でエージェントを動かし、ブランチと場所を記録に残すことを検証する
+  it("worktree で動かすタスクは作った worktree で動き、記録にブランチと場所が残る", async () => {
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const created: unknown[] = [];
+    const worktrees = {
+      create: async (repoDir: string, runId: string) => {
+        created.push({ repoDir, runId });
+        return { path: `/wt/${runId}`, branch: `reloqui/${runId}` };
+      },
+    };
+    const cwds: (string | undefined)[] = [];
+    const runner = createAgentRunner({
+      ask: async (_prompt: string, options: ExecOptions) => {
+        cwds.push(options.cwd);
+        return "直しました";
+      },
+    });
+
+    const run = await runTask(
+      { id: "task-1", title: "依存の更新", prompt: "更新して", cwd: "/repo", worktree: true },
+      { runStore, runner, worktrees },
+    );
+
+    expect(created).toEqual([{ repoDir: "/repo", runId: run.id }]);
+    expect(cwds).toEqual([`/wt/${run.id}`]);
+    expect(await runStore.get(run.id)).toMatchObject({
+      status: "succeeded",
+      worktree: { path: `/wt/${run.id}`, branch: `reloqui/${run.id}` },
+    });
+  });
+
+  // worktree を作れなかったときは、エージェントを動かさずに実行を失敗にし、ログにも出すことを検証する
+  it("worktree を作れなければ実行が失敗になりログに出る", async () => {
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const worktrees = {
+      create: async (): Promise<never> => {
+        throw new Error("作業フォルダが git リポジトリではありません");
+      },
+    };
+    let asked = false;
+    const runner = createAgentRunner({
+      ask: async () => {
+        asked = true;
+        return "";
+      },
+    });
+    const logs: string[] = [];
+
+    const run = await runTask(
+      { id: "task-1", title: "依存の更新", prompt: "更新して", cwd: "/repo", worktree: true },
+      { runStore, runner, worktrees, logError: (message) => logs.push(message) },
+    );
+
+    expect(asked).toBe(false);
+    expect(await runStore.get(run.id)).toMatchObject({
+      status: "failed",
+      error: "作業フォルダが git リポジトリではありません",
+    });
+    expect(logs).toHaveLength(1);
+  });
+
+  // 続きを頼むときに前の実行の worktree を渡すと、新しく作らずにその worktree で動き、記録にも残ることを検証する
+  it("前の実行の worktree を渡すと新しく作らずにそこで動く", async () => {
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    let created = false;
+    const worktrees = {
+      create: async () => {
+        created = true;
+        return { path: "/wt/new", branch: "reloqui/new" };
+      },
+    };
+    const cwds: (string | undefined)[] = [];
+    const runner = createAgentRunner({
+      ask: async (_prompt: string, options: ExecOptions) => {
+        cwds.push(options.cwd);
+        return "続けました";
+      },
+    });
+    const previous = { path: "/wt/prev", branch: "reloqui/prev" };
+
+    const run = await runTask(
+      { id: "task-1", title: "依存の更新", prompt: "更新して", cwd: "/repo", worktree: true },
+      { runStore, runner, worktrees, reuseWorktree: previous },
+    );
+
+    expect(created).toBe(false);
+    expect(cwds).toEqual(["/wt/prev"]);
+    expect(await runStore.get(run.id)).toMatchObject({ worktree: previous });
+  });
 });

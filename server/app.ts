@@ -17,6 +17,7 @@ import { isDirectory, listSchedules, parseNewSchedule } from "./core/schedules/s
 import { compile } from "./core/runs/sh";
 import { isCommand } from "./core/runs/commandRunner";
 import type { AgentName, JsonTaskStore, NewTask } from "./core/schedules/taskStore";
+import type { Worktrees } from "./core/runs/worktree";
 
 export type AppDeps = {
   taskStore: JsonTaskStore;
@@ -29,6 +30,8 @@ export type AppDeps = {
   memoryStore?: TaskMemoryStore;
   // 省略すると途中の出力を返さない
   liveOutput?: LiveOutput;
+  // worktree で動かすタスクの worktree を作る
+  worktrees?: Worktrees;
 };
 
 const localHosts = ["localhost", "127.0.0.1"];
@@ -57,6 +60,7 @@ export function createApp({
   runners,
   memoryStore,
   liveOutput,
+  worktrees,
 }: AppDeps) {
   const app = new Hono().basePath("/api");
 
@@ -139,9 +143,11 @@ export function createApp({
     if (!task) {
       return c.json({ error: "not found" }, 404);
     }
-    runTask(task, { runStore, runner: runners[task.agent ?? "claude"], memoryStore, liveOutput }).catch((error) => {
-      console.error("run now failed", error);
-    });
+    runTask(task, { runStore, runner: runners[task.agent ?? "claude"], memoryStore, liveOutput, worktrees }).catch(
+      (error) => {
+        console.error("run now failed", error);
+      },
+    );
     return c.body(null, 202);
   });
 
@@ -225,11 +231,20 @@ export function createApp({
       return c.json({ error: "コマンドの実行は続きを頼めません" }, 400);
     }
     const prompt = continuationPrompt(task.prompt, runBody(previous), await readInstruction(c.req));
-    runTask({ ...task, prompt }, { runStore, runner: runners[task.agent ?? "claude"], memoryStore, liveOutput }).catch(
-      (error) => {
-        console.error("continue failed", error);
+    // worktree で動いた実行の続きは、前回の変更が残っている同じ worktree で動かす
+    runTask(
+      { ...task, prompt },
+      {
+        runStore,
+        runner: runners[task.agent ?? "claude"],
+        memoryStore,
+        liveOutput,
+        worktrees,
+        reuseWorktree: previous.worktree,
       },
-    );
+    ).catch((error) => {
+      console.error("continue failed", error);
+    });
     return c.body(null, 202);
   });
 

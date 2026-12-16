@@ -1382,4 +1382,121 @@ describe("app", () => {
     expect(await (await app.request("/api/inbox")).json()).toEqual([expect.objectContaining({ id: suggestion.id })]);
     expect((await app.request("/api/suggestions/missing/unarchive", { method: "POST" })).status).toBe(404);
   });
+
+  // worktree で動かす設定を登録・更新でき、一覧に出ることと、command ランナーでは設定を保存しないことを検証する
+  it("POST・PUT /api/schedules で worktree で動かす設定を保存する", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const body = { title: "依存の更新", prompt: "更新して", schedule: "09:00", agent: "codex", cwd: dir };
+
+    const created = await (
+      await app.request("/api/schedules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...body, worktree: true }),
+      })
+    ).json();
+    const command = await (
+      await app.request("/api/schedules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...body, agent: "command", prompt: "git pull", worktree: true }),
+      })
+    ).json();
+
+    expect(created.worktree).toBe(true);
+    expect(command.worktree).toBeUndefined();
+    const listed = await (await app.request("/api/schedules")).json();
+    expect(listed.find((entry: { id: string }) => entry.id === created.id).worktree).toBe(true);
+
+    const updated = await (
+      await app.request(`/api/schedules/${created.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      })
+    ).json();
+    expect(updated.worktree).toBeUndefined();
+  });
+
+  // 今すぐ実行でも worktree で動かすタスクは worktree の中で動くことを検証する
+  it("POST /api/schedules/:id/run は worktree で動かすタスクを worktree で動かす", async () => {
+    const cwds: (string | undefined)[] = [];
+    runners.codex = createAgentRunner({
+      ask: async (_prompt, options) => {
+        cwds.push(options.cwd);
+        return "ok";
+      },
+    });
+    const worktrees = { create: async (_repoDir: string, runId: string) => ({ path: `/wt/${runId}`, branch: "b" }) };
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners, worktrees });
+    const task = await taskStore.create({
+      title: "更新",
+      prompt: "更新して",
+      agent: "codex",
+      cwd: dir,
+      worktree: true,
+    });
+
+    await app.request(`/api/schedules/${task.id}/run`, { method: "POST" });
+
+    await vi.waitFor(async () => {
+      expect(await runStore.latestByTask(task.id)).toMatchObject({ status: "succeeded" });
+    });
+    const run = await runStore.latestByTask(task.id);
+    expect(cwds).toEqual([`/wt/${run?.id}`]);
+  });
+
+  // worktree で動いた実行の続きを頼むと、新しく作らずに前の実行の worktree で動くことを検証する
+  it("POST /api/inbox/:id/continue は前の実行の worktree で動かす", async () => {
+    const cwds: (string | undefined)[] = [];
+    runners.codex = createAgentRunner({
+      ask: async (_prompt, options) => {
+        cwds.push(options.cwd);
+        return "ok";
+      },
+    });
+    let created = false;
+    const worktrees = {
+      create: async () => {
+        created = true;
+        return { path: "/wt/new", branch: "new" };
+      },
+    };
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners, worktrees });
+    const task = await taskStore.create({
+      title: "更新",
+      prompt: "更新して",
+      agent: "codex",
+      cwd: dir,
+      worktree: true,
+    });
+    const previous = await runStore.start(task.id);
+    await runStore.setWorktree(previous.id, { path: "/wt/prev", branch: "reloqui/prev" });
+    await runStore.succeed(previous.id, "途中です");
+
+    await app.request(`/api/inbox/${previous.id}/continue`, { method: "POST" });
+
+    await vi.waitFor(async () => {
+      const latest = await runStore.latestByTask(task.id);
+      expect(latest?.id).not.toBe(previous.id);
+      expect(latest).toMatchObject({ status: "succeeded", worktree: { path: "/wt/prev", branch: "reloqui/prev" } });
+    });
+    expect(created).toBe(false);
+    expect(cwds).toEqual(["/wt/prev"]);
+  });
+
+  // Inbox と History の項目に、worktree で動いた実行のブランチと場所が付くことを検証する
+  it("GET /api/inbox・/api/history に worktree のブランチと場所が付く", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const task = await taskStore.create({ title: "更新", prompt: "更新して" });
+    const run = await runStore.start(task.id);
+    await runStore.setWorktree(run.id, { path: "/wt/run", branch: "reloqui/run" });
+    await runStore.succeed(run.id, "更新しました");
+
+    const [inbox] = await (await app.request("/api/inbox")).json();
+    const [history] = await (await app.request("/api/history")).json();
+
+    expect(inbox.worktree).toEqual({ path: "/wt/run", branch: "reloqui/run" });
+    expect(history.worktree).toEqual({ path: "/wt/run", branch: "reloqui/run" });
+  });
 });

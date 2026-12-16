@@ -47,6 +47,8 @@ async function prepareWorktree(
   { worktrees, reuseWorktree }: Pick<RunTaskDeps, "worktrees" | "reuseWorktree">,
 ): Promise<Worktree | undefined> {
   if (reuseWorktree) {
+    // 片付け済みなら、残したブランチから作り直す
+    await worktrees?.restore(reuseWorktree);
     return reuseWorktree;
   }
   if (!task.worktree) {
@@ -70,9 +72,13 @@ export async function runTask(
     cwd: task.cwd,
     ...(liveOutput && { onOutput: (text) => liveOutput.append(run.id, text) }),
   };
+  let worktree: Worktree | undefined;
   try {
-    const worktree = await prepareWorktree(task, run.id, { worktrees, reuseWorktree });
+    worktree = await prepareWorktree(task, run.id, { worktrees, reuseWorktree });
     if (worktree) {
+      if (reuseWorktree) {
+        await runStore.markWorktreeRestored(worktree.path);
+      }
       await runStore.setWorktree(run.id, worktree);
       options.cwd = worktree.path;
     }
@@ -99,5 +105,30 @@ export async function runTask(
   } finally {
     liveOutput?.clear(run.id);
   }
+  if (worktree && worktrees) {
+    await removeIfUnchanged(worktree, { runStore, worktrees, logError });
+  }
   return run;
+}
+
+// 受け取る変更が何も残らなかった worktree は、増え続けないよう直後に片付ける。片付けの失敗は実行の結果を変えない
+async function removeIfUnchanged(
+  worktree: Worktree,
+  {
+    runStore,
+    worktrees,
+    logError,
+  }: { runStore: JsonRunStore; worktrees: Worktrees; logError: (message: string) => void },
+): Promise<void> {
+  try {
+    const { uncommitted, commits } = await worktrees.pending(worktree);
+    if (uncommitted.length > 0 || commits.length > 0) {
+      return;
+    }
+    await worktrees.remove(worktree);
+    await runStore.markWorktreeRemoved(worktree.path);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    logError(`[reloqui] worktree を片付けられませんでした: ${worktree.path}\n${message}`);
+  }
 }

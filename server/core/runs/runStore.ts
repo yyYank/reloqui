@@ -22,6 +22,8 @@ export type Run = {
   error?: string;
   // worktree で動かした実行の、ブランチと場所
   worktree?: Worktree;
+  // worktree のフォルダを片付けた時刻。ブランチは残っている
+  worktreeRemovedAt?: string;
 };
 
 export class JsonRunStore {
@@ -52,6 +54,20 @@ export class JsonRunStore {
 
   async setWorktree(id: string, worktree: Worktree): Promise<void> {
     await this.update(id, { worktree });
+  }
+
+  // 「進める」で同じ worktree を使った実行がまとめて片付いたことになるよう、場所の同じ実行すべてに付ける
+  async markWorktreeRemoved(path: string, now = new Date()): Promise<void> {
+    const runs = await this.list();
+    await this.save(
+      runs.map((run) => (run.worktree?.path === path ? { ...run, worktreeRemovedAt: now.toISOString() } : run)),
+    );
+  }
+
+  // 片付けたあとに作り直したら、片付けた印を外す
+  async markWorktreeRestored(path: string): Promise<void> {
+    const runs = await this.list();
+    await this.save(runs.map((run) => (run.worktree?.path === path ? { ...run, worktreeRemovedAt: undefined } : run)));
   }
 
   async fail(id: string, error: string, now = new Date()): Promise<void> {

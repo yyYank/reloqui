@@ -380,4 +380,84 @@ describe("runTask", () => {
     expect(cwds).toEqual(["/wt/prev"]);
     expect(await runStore.get(run.id)).toMatchObject({ worktree: previous });
   });
+
+  // 変更が何も残らなかった実行の worktree は、終わった直後に片付け、片付けた時刻を記録に残すことを検証する
+  it("変更がなかった実行の worktree は終わった直後に片付ける", async () => {
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const removed: string[] = [];
+    const worktrees = fakeWorktrees({ remove: async (worktree) => void removed.push(worktree.path) });
+
+    const run = await runTask(
+      { id: "task-1", title: "確認", prompt: "確認して", cwd: "/repo", worktree: true },
+      { runStore, runner: createAgentRunner({ ask: async () => "変更はありません" }), worktrees },
+    );
+
+    expect(removed).toEqual([`/wt/${run.id}`]);
+    expect(await runStore.get(run.id)).toMatchObject({ status: "succeeded", worktreeRemovedAt: expect.any(String) });
+  });
+
+  // 受け取っていない変更が残った worktree は、自動では片付けないことを検証する
+  it("変更が残った worktree は片付けない", async () => {
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const removed: string[] = [];
+    const worktrees = fakeWorktrees({
+      pending: async () => ({ uncommitted: [], commits: ["abc1234 依存を更新"] }),
+      remove: async (worktree) => void removed.push(worktree.path),
+    });
+
+    const run = await runTask(
+      { id: "task-1", title: "更新", prompt: "更新して", cwd: "/repo", worktree: true },
+      { runStore, runner: createAgentRunner({ ask: async () => "更新しました" }), worktrees },
+    );
+
+    expect(removed).toEqual([]);
+    expect((await runStore.get(run.id))?.worktreeRemovedAt).toBeUndefined();
+  });
+
+  // 片付けに失敗しても、実行の結果は成功のままで、ログに理由が出ることを検証する
+  it("片付けに失敗しても実行の結果は変わらずログに出る", async () => {
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const worktrees = fakeWorktrees({
+      remove: async () => {
+        throw new Error("worktree を消せません");
+      },
+    });
+    const logs: string[] = [];
+
+    const run = await runTask(
+      { id: "task-1", title: "確認", prompt: "確認して", cwd: "/repo", worktree: true },
+      {
+        runStore,
+        runner: createAgentRunner({ ask: async () => "変更はありません" }),
+        worktrees,
+        logError: (message) => logs.push(message),
+      },
+    );
+
+    expect(await runStore.get(run.id)).toMatchObject({ status: "succeeded", output: "変更はありません" });
+    expect(logs).toEqual([expect.stringContaining("worktree を消せません")]);
+  });
+
+  // 前の実行の worktree で続きを頼むときは、片付け済みでもブランチから作り直してから動かすことを検証する
+  it("前の実行の worktree は作り直してから使う", async () => {
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const steps: string[] = [];
+    const worktrees = fakeWorktrees({
+      restore: async (worktree) => void steps.push(`restore ${worktree.path}`),
+      pending: async () => ({ uncommitted: [" M a.txt"], commits: [] }),
+    });
+    const runner = createAgentRunner({
+      ask: async () => {
+        steps.push("ask");
+        return "続けました";
+      },
+    });
+
+    await runTask(
+      { id: "task-1", title: "更新", prompt: "更新して", cwd: "/repo", worktree: true },
+      { runStore, runner, worktrees, reuseWorktree: { path: "/wt/prev", branch: "reloqui/prev", repoDir: "/repo" } },
+    );
+
+    expect(steps).toEqual(["restore /wt/prev", "ask"]);
+  });
 });

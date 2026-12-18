@@ -55,19 +55,6 @@ describe("createOllamaAgent", () => {
     ]);
   });
 
-  // Settings の variable は足すが、設定フォルダの CODEX_HOME はいつも reloqui が作ったものになることを検証する
-  it("渡された環境変数に CODEX_HOME があっても、設定フォルダで上書きする", async () => {
-    const calls: { options: unknown }[] = [];
-    const agent = createOllamaAgent(recordingExec(calls), { codexHome: "/data/codex-ollama/t1", blockOutbound: true });
-
-    await agent.ask("要約して", { cwd: "/work", env: { CODEX_HOME: "/Users/me/.codex", LANG: "C" } });
-
-    expect(calls[0].options).toEqual({
-      cwd: "/work",
-      env: { CODEX_HOME: "/data/codex-ollama/t1", LANG: "C" },
-    });
-  });
-
   // 送信を止める設定をオフにしても、送信先は手元の ollama に固定したままにすることを検証する
   it("送信を止める設定がオフでも、送信先の固定は付ける", async () => {
     const calls: unknown[] = [];

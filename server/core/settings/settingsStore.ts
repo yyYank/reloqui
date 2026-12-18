@@ -1,7 +1,6 @@
 import { readJson, writeJson } from "../jsonFile";
 import { isTime } from "../schedules/schedules";
 import { parseAllowedEntry } from "../runs/sh/validator";
-import { parseRunnerVariables, type RunnerVariables } from "./runnerVariables";
 
 export type Settings = {
   // 次の一手の提案を、毎日 times の時刻に作るかどうか
@@ -14,8 +13,6 @@ export type Settings = {
   visualize?: boolean;
   // worktree で動かす定期実行を、同時にいくつまで動かすか。未保存なら 3。手動の実行は数えない
   maxParallelRuns?: number;
-  // claude・codex・ollama を動かすときに足す環境変数。平文で保存するので秘密情報は入れない
-  runnerVariables?: RunnerVariables;
 };
 
 export const defaultMaxParallelRuns = 3;
@@ -52,11 +49,10 @@ function parseAllowedCommands(allowed: unknown): string[] | undefined {
 
 // 時刻は重複を除いて早い順に並べる。許可するコマンドを送らなければ今の一覧を保つ
 export function parseSettings(body: unknown, current: Settings): Settings | undefined {
-  const { suggestions, commands, maxParallelRuns, runnerVariables } = (body ?? {}) as {
+  const { suggestions, commands, maxParallelRuns } = (body ?? {}) as {
     suggestions?: Record<string, unknown>;
     commands?: { allowed?: unknown };
     maxParallelRuns?: unknown;
-    runnerVariables?: unknown;
   };
   const times = suggestions?.times;
   if (typeof suggestions?.enabled !== "boolean" || !Array.isArray(times) || !times.every(isTime)) {
@@ -74,11 +70,6 @@ export function parseSettings(body: unknown, current: Settings): Settings | unde
   ) {
     return undefined;
   }
-  // 送らなければ今の値を保つ
-  const variables = runnerVariables === undefined ? current.runnerVariables : parseRunnerVariables(runnerVariables);
-  if (runnerVariables !== undefined && !variables) {
-    return undefined;
-  }
   return {
     suggestions: { enabled: suggestions.enabled, times: [...new Set(times)].sort() },
     commands: { allowed },
@@ -86,6 +77,5 @@ export function parseSettings(body: unknown, current: Settings): Settings | unde
     ...(current.selectedProject !== undefined && { selectedProject: current.selectedProject }),
     ...(current.visualize !== undefined && { visualize: current.visualize }),
     ...(parallel !== undefined && { maxParallelRuns: parallel as number }),
-    ...(variables !== undefined && { runnerVariables: variables }),
   };
 }

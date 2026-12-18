@@ -16,6 +16,7 @@ import { defaultMaxParallelRuns, JsonSettingsStore } from "./core/settings/setti
 import { JsonSuggestionStore } from "./core/suggestions/suggestionStore";
 import { JsonTaskStore } from "./core/schedules/taskStore";
 import { createCommandRunner } from "./core/runs/commandRunner";
+import { withVariables } from "./core/runs/withVariables";
 import { FileTaskMemoryStore } from "./core/schedules/taskMemory";
 import { createGitWorktrees } from "./core/runs/worktree";
 
@@ -26,6 +27,9 @@ mkdirSync(dataDir, { recursive: true });
 const settingsStore = new JsonSettingsStore(join(dataDir, "settings.json"));
 // command ランナーと ollama の先に動かすコマンドは、同じ許可リストを実行のたびに読み直す
 const allowedCommands = async () => (await settingsStore.get()).commands.allowed;
+// claude・codex・ollama には、Settings の variable を実行のたびに読み直して渡す。次の一手の提案を作る codex には渡さない
+const variablesOf = (runner: "claude" | "codex" | "ollama") => async () =>
+  (await settingsStore.get()).runnerVariables?.[runner];
 
 const deps = {
   taskStore: new JsonTaskStore(join(dataDir, "tasks.json")),
@@ -34,9 +38,9 @@ const deps = {
   settingsStore,
   suggestionStore: new JsonSuggestionStore(join(dataDir, "suggestions.json")),
   runners: {
-    claude: createAgentRunner(createClaudeAgent()),
-    codex: createAgentRunner(createCodexAgent()),
-    ollama: createOllamaRunner(dataDir, undefined, undefined, allowedCommands),
+    claude: withVariables(createAgentRunner(createClaudeAgent()), variablesOf("claude")),
+    codex: withVariables(createAgentRunner(createCodexAgent()), variablesOf("codex")),
+    ollama: withVariables(createOllamaRunner(dataDir, undefined, undefined, allowedCommands), variablesOf("ollama")),
     command: createCommandRunner(allowedCommands),
   },
   memoryStore: new FileTaskMemoryStore(join(dataDir, "memory")),

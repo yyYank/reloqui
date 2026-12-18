@@ -360,7 +360,13 @@ export function createApp({
   app.put("/settings", async (c) => {
     const settings = parseSettings(await c.req.json().catch(() => undefined), await settingsStore.get());
     if (!settings) {
-      return c.json({ error: "提案のオン・オフと時刻(HH:MM)、許可するコマンドを正しく指定してください" }, 400);
+      return c.json(
+        {
+          error:
+            "提案のオン・オフと時刻(HH:MM)、許可するコマンド、環境変数を正しく指定してください（環境変数の名前に TOKEN・SECRET・KEY は使えません）",
+        },
+        400,
+      );
     }
     await settingsStore.save(settings);
     return c.json(settings);

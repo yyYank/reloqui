@@ -3,18 +3,29 @@ import { useEffect, useState } from "react";
 import { addCommand, removeCommand } from "./commands";
 import { defaultMaxParallelRuns, parseMaxParallelRuns } from "./parallel";
 import { addTime, removeTime } from "./times";
+import { addVariable, type RunnerName, removeVariable } from "./variables";
+
+const runnerNames: RunnerName[] = ["claude", "codex", "ollama"];
 
 type Settings = {
   suggestions: { enabled: boolean; times: string[] };
   commands: { allowed: string[] };
   // 未保存なら既定値（3）
   maxParallelRuns?: number;
+  // ランナーごとの環境変数（variable）。平文で保存する
+  runnerVariables?: Partial<Record<RunnerName, Record<string, string>>>;
 };
 
 export function SettingsPage() {
   const [settings, setSettings] = useState<Settings>();
   const [newTime, setNewTime] = useState("12:00");
   const [newCommand, setNewCommand] = useState("");
+  const [newVariable, setNewVariable] = useState<{ runner: RunnerName; name: string; value: string }>({
+    runner: "claude",
+    name: "",
+    value: "",
+  });
+  const [variableError, setVariableError] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
 
@@ -42,6 +53,23 @@ export function SettingsPage() {
   const addNewCommand = () => {
     updateAllowed(addCommand(allowed, newCommand));
     setNewCommand("");
+  };
+
+  const runnerVariables = settings.runnerVariables ?? {};
+  const updateVariables = (runner: RunnerName, next: Record<string, string>) => {
+    setSettings({ ...settings, runnerVariables: { ...runnerVariables, [runner]: next } });
+    setNotice(undefined);
+  };
+  const addNewVariable = () => {
+    const { runner, name, value } = newVariable;
+    const result = addVariable(runnerVariables[runner] ?? {}, runner, name, value);
+    if ("error" in result) {
+      setVariableError(result.error);
+      return;
+    }
+    setVariableError(undefined);
+    updateVariables(runner, result.variables);
+    setNewVariable({ runner, name: "", value: "" });
   };
 
   const save = async () => {
@@ -145,6 +173,73 @@ export function SettingsPage() {
             </button>
           </div>
         </div>
+      </div>
+
+      <div className="settings-section">
+        <h2>ランナーの環境変数</h2>
+        <p className="muted">
+          claude・codex・ollama
+          のスケジュールを動かすときに足す環境変数（variable）です。値は平文で保存して画面にも出すので、トークンやパスワードなどの秘密情報は入れないでください。名前に
+          TOKEN・SECRET・KEY を含むものは保存できません。次の一手の提案には渡しません。
+        </p>
+
+        {runnerNames.map((runner) => {
+          const variables = runnerVariables[runner] ?? {};
+          const names = Object.keys(variables);
+          return (
+            <div className="time-list" key={runner}>
+              <span className="muted">{runner}</span>
+              <ul>
+                {names.map((name) => (
+                  <li key={name}>
+                    <code>
+                      {name}={variables[name]}
+                    </code>
+                    <button
+                      type="button"
+                      aria-label={`${runner} の ${name} を外す`}
+                      onClick={() => updateVariables(runner, removeVariable(variables, name))}
+                    >
+                      <X size={16} />
+                    </button>
+                  </li>
+                ))}
+                {names.length === 0 && <li className="muted">環境変数はありません</li>}
+              </ul>
+            </div>
+          );
+        })}
+        <div className="time-add">
+          <select
+            aria-label="ランナー"
+            value={newVariable.runner}
+            onChange={(e) => setNewVariable({ ...newVariable, runner: e.target.value as RunnerName })}
+          >
+            {runnerNames.map((runner) => (
+              <option key={runner} value={runner}>
+                {runner}
+              </option>
+            ))}
+          </select>
+          <input
+            aria-label="名前"
+            value={newVariable.name}
+            onChange={(e) => setNewVariable({ ...newVariable, name: e.target.value })}
+            placeholder="LANG"
+          />
+          <input
+            aria-label="値"
+            value={newVariable.value}
+            onChange={(e) => setNewVariable({ ...newVariable, value: e.target.value })}
+            onKeyDown={(e) => e.key === "Enter" && addNewVariable()}
+            placeholder="ja_JP.UTF-8"
+          />
+          <button type="button" className="secondary" onClick={addNewVariable}>
+            <Plus size={16} />
+            環境変数を追加
+          </button>
+        </div>
+        {variableError && <p className="form-error">{variableError}</p>}
       </div>
 
       <div className="settings-section">

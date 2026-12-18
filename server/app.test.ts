@@ -1630,4 +1630,28 @@ describe("app", () => {
     expect((await put({ suggestions, maxParallelRuns: 2.5 })).status).toBe(400);
     expect((await settingsStore.get()).maxParallelRuns).toBe(5);
   });
+
+  // ランナーごとの variable を保存でき、送らなければ今の値を保ち、秘密情報らしい名前は 400 で断ることを検証する
+  it("PUT /api/settings でランナーごとの variable を変える", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const put = (body: unknown) =>
+      app.request("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const suggestions = { enabled: true, times: ["09:00"] };
+    const runnerVariables = { claude: { NODE_ENV: "production" }, ollama: { HTTP_PROXY: "" } };
+
+    expect((await put({ suggestions, runnerVariables })).status).toBe(200);
+    expect((await settingsStore.get()).runnerVariables).toEqual(runnerVariables);
+
+    expect((await put({ suggestions })).status).toBe(200);
+    expect((await settingsStore.get()).runnerVariables).toEqual(runnerVariables);
+
+    const res = await put({ suggestions, runnerVariables: { codex: { GH_TOKEN: "x" } } });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: expect.stringContaining("TOKEN・SECRET・KEY") });
+    expect((await settingsStore.get()).runnerVariables).toEqual(runnerVariables);
+  });
 });

@@ -1,4 +1,5 @@
 import { tmpdir } from "node:os";
+import { delimiter, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { execWithStdin } from "./exec";
 
@@ -33,6 +34,23 @@ describe("execWithStdin", () => {
     await expect(
       execWithStdin("node", ["-e", script], "", { cwd: tmpdir(), env: { RELOQUI_TEST: "hello" } }),
     ).resolves.toEqual({ stdout: "hello:path" });
+  });
+
+  // env を渡さなくても、子プロセスの PATH から reloqui 自身の node_modules/.bin を外すことを検証する
+  it("子プロセスの PATH に reloqui の node_modules/.bin を入れない", async () => {
+    const ownBinDir = join(process.cwd(), "node_modules", ".bin");
+    const script = "process.stdout.write(process.env.PATH ?? '');";
+    const { stdout } = await execWithStdin(process.execPath, ["-e", script], "", { cwd: tmpdir() });
+    // pnpm exec は ./node_modules/.bin と相対で入れるので、サーバーのフォルダから解決して比べる
+    expect(stdout.split(delimiter).map((dir) => resolve(dir))).not.toContain(ownBinDir);
+  });
+
+  // schedule の環境変数で PATH を指定したら、作り直さずにその PATH で動かすことを検証する
+  it("env に PATH があればそれを使う", async () => {
+    const script = "process.stdout.write(process.env.PATH ?? '');";
+    await expect(
+      execWithStdin(process.execPath, ["-e", script], "", { cwd: tmpdir(), env: { PATH: "/custom/bin" } }),
+    ).resolves.toEqual({ stdout: "/custom/bin" });
   });
 
   // stdin に渡した入力がコマンドに届くことを検証する

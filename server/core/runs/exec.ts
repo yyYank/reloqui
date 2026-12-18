@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { StringDecoder } from "node:string_decoder";
+import { childPath, defaultChildPathOptions } from "./childPath";
 
 export type ExecOptions = {
   cwd?: string;
@@ -35,8 +36,12 @@ export function execWithStdin(
 ): Promise<{ stdout: string }> {
   return new Promise((resolve, reject) => {
     const timeout = options.timeoutMs ?? defaultTimeoutMs;
-    // PATH などを失わないよう、今の環境変数に足す
-    const env = options.env && { ...process.env, ...options.env };
+    // 今の環境変数に足す。PATH は作業フォルダの mise.toml に合う版で動くよう作り直す。env で PATH を渡したらそれを使う
+    const env = {
+      ...process.env,
+      PATH: childPath(process.env.PATH, defaultChildPathOptions()),
+      ...options.env,
+    };
     const child = spawn(command, args, { cwd: options.cwd || homedir(), env });
     const stdoutChunks: Buffer[] = [];
     let stderrTail = Buffer.alloc(0);

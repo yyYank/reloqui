@@ -36,8 +36,13 @@ export type ScheduleEntry = {
   projectId?: string | null;
   // 実行のたびに worktree を作り、その中で動かす
   worktree?: boolean;
+  // CLI を動かすときに足す環境変数。AI のランナーだけ
+  variables?: Record<string, string>;
   lastRun?: LastRun;
 };
+
+// 環境変数の入力欄の 1 行
+export type VariableRow = { name: string; value: string };
 
 export type ScheduleForm = {
   title: string;
@@ -52,6 +57,8 @@ export type ScheduleForm = {
   projectId: string | null;
   // 実行のたびに worktree を作り、その中で動かす。command では使わない
   worktree: boolean;
+  // 環境変数。ランナーを切り替えても入力した値を失わないよう、command でも持っておく
+  variables: VariableRow[];
 };
 
 export const emptyForm: ScheduleForm = {
@@ -64,6 +71,7 @@ export const emptyForm: ScheduleForm = {
   ollama: defaultOllamaSettings,
   projectId: null,
   worktree: false,
+  variables: [],
 };
 
 export function toForm(entry: ScheduleEntry): ScheduleForm {
@@ -77,7 +85,28 @@ export function toForm(entry: ScheduleEntry): ScheduleForm {
     ollama: entry.ollama ?? defaultOllamaSettings,
     projectId: entry.projectId ?? null,
     worktree: entry.worktree === true,
+    variables: Object.entries(entry.variables ?? {}).map(([name, value]) => ({ name, value })),
   };
+}
+
+// サーバーへは環境変数を名前と値の組にして送る。名前が空の行は送らない。名前が使えるかはサーバーで確かめる
+export function toRequest(form: ScheduleForm): Omit<ScheduleForm, "variables"> & { variables: Record<string, string> } {
+  const variables = Object.fromEntries(
+    form.variables.map(({ name, value }) => [name.trim(), value] as const).filter(([name]) => name !== ""),
+  );
+  return { ...form, variables };
+}
+
+export function addVariable(rows: VariableRow[]): VariableRow[] {
+  return [...rows, { name: "", value: "" }];
+}
+
+export function updateVariable(rows: VariableRow[], index: number, patch: Partial<VariableRow>): VariableRow[] {
+  return rows.map((row, i) => (i === index ? { ...row, ...patch } : row));
+}
+
+export function removeVariable(rows: VariableRow[], index: number): VariableRow[] {
+  return rows.filter((_, i) => i !== index);
 }
 
 export function addMcpServer(servers: McpServer[]): McpServer[] {

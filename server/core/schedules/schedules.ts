@@ -4,6 +4,7 @@ import type { Project } from "../projects/projectStore";
 import { projectIdOf } from "../projects/taskProject";
 import type { JsonRunStore, Run } from "../runs/runStore";
 import { defaultOllamaSettings, parseOllamaSettings } from "./ollamaSettings";
+import { parseVariables } from "./variables";
 import type { Repeat } from "./schedule";
 import type { AgentName, JsonTaskStore, NewTask, Task } from "./taskStore";
 
@@ -84,7 +85,10 @@ function parseRepeat(value: unknown): Repeat | undefined {
 }
 
 export function parseNewSchedule(body: unknown): NewTask | undefined {
-  const { title, prompt, schedule, agent, cwd, repeat, projectId, worktree } = (body ?? {}) as Record<string, unknown>;
+  const { title, prompt, schedule, agent, cwd, repeat, projectId, worktree, variables } = (body ?? {}) as Record<
+    string,
+    unknown
+  >;
   if (!isFilled(title) || !isFilled(prompt) || !isTime(schedule) || !isFilled(cwd)) {
     return undefined;
   }
@@ -99,6 +103,11 @@ export function parseNewSchedule(body: unknown): NewTask | undefined {
   if (!parsedRepeat) {
     return undefined;
   }
+  // 環境変数は AI のランナーだけ。command は持たない
+  const parsedVariables = agent === "command" ? {} : parseVariables(agent as AgentName, variables);
+  if (!parsedVariables) {
+    return undefined;
+  }
   const task: NewTask = {
     title,
     prompt,
@@ -109,6 +118,7 @@ export function parseNewSchedule(body: unknown): NewTask | undefined {
     projectId: projectId ?? null,
     // worktree で動かすのは AI のランナーだけ。command は作業フォルダで動かす
     ...(worktree === true && agent !== "command" && { worktree: true }),
+    ...(Object.keys(parsedVariables).length > 0 && { variables: parsedVariables }),
   };
   if (agent !== "ollama") {
     return task;

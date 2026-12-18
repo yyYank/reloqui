@@ -21,6 +21,23 @@ describe("runTask", () => {
     await rm(dir, { recursive: true, force: true });
   });
 
+  // スケジュールに保存した環境変数が、CLI を動かすときの環境変数としてエージェントに渡ることを検証する
+  it("スケジュールの環境変数をエージェントに渡す", async () => {
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const received: ExecOptions[] = [];
+    const agent = async (_prompt: string, options: ExecOptions) => {
+      received.push(options);
+      return "完了";
+    };
+
+    await runTask(
+      { id: "task-1", title: "同期", prompt: "同期して", cwd: "/work", variables: { LANG: "ja_JP.UTF-8" } },
+      { runStore, runner: createAgentRunner({ ask: agent }) },
+    );
+
+    expect(received).toEqual([{ cwd: "/work", env: { LANG: "ja_JP.UTF-8" } }]);
+  });
+
   // タスクの指示文（結果の申告ルールつき）と作業フォルダがエージェントに渡り、成功するとsucceededと出力が記録されることを検証する
   it("エージェントが成功すると実行がsucceededになり出力が残る", async () => {
     const runStore = new JsonRunStore(join(dir, "runs.json"));

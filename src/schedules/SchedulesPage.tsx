@@ -9,6 +9,7 @@ import { type Repeat, repeatLabel, weekdayNames } from "./repeatLabel";
 import {
   type AgentName,
   addMcpServer,
+  addVariable,
   duplicateForm,
   emptyForm,
   isCommand,
@@ -16,9 +17,13 @@ import {
   type OllamaSettings,
   promptLabel,
   removeMcpServer,
+  removeVariable,
   type ScheduleEntry,
   toForm,
+  toRequest,
   updateMcpServer,
+  updateVariable,
+  type VariableRow,
 } from "./scheduleForm";
 
 function defaultRepeat(type: Repeat["type"]): Repeat {
@@ -65,6 +70,7 @@ export function SchedulesPage({ selectedProject }: { selectedProject: string }) 
   }, [selectedProject]);
 
   const setOllama = (patch: Partial<OllamaSettings>) => setForm({ ...form, ollama: { ...form.ollama, ...patch } });
+  const setVariables = (variables: VariableRow[]) => setForm({ ...form, variables });
   const setMcpServers = (mcpServers: McpServer[]) => setOllama({ mcpServers });
 
   const load = () =>
@@ -180,7 +186,7 @@ export function SchedulesPage({ selectedProject }: { selectedProject: string }) 
     const res = await fetch(editingId ? `/api/schedules/${editingId}` : "/api/schedules", {
       method: editingId ? "PUT" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
+      body: JSON.stringify(toRequest(form)),
     });
     if (!res.ok) {
       setError((await res.json()).error ?? "保存できませんでした");
@@ -461,6 +467,45 @@ export function SchedulesPage({ selectedProject }: { selectedProject: string }) 
               worktree
               で動かす（実行のたびに、リモートのデフォルトブランチから新しいブランチを作る。作業フォルダは変えない）
             </label>
+          )}
+          {!isCommand(form.agent) && (
+            <div className="mcp-servers">
+              <span className="field-label">環境変数</span>
+              <p className="muted">
+                このスケジュールを動かすときに足す環境変数です。値は平文で保存して画面にも出すので、トークンやパスワードなどの秘密情報は入れないでください。名前に
+                TOKEN・SECRET・KEY を含むものは保存できません。
+              </p>
+              {form.variables.length === 0 && <p className="muted">なし</p>}
+              {form.variables.map((variable, index) => (
+                // 名前が空や重複の行もあるので、並び順をキーにする
+                <div className="mcp-server-row" key={index}>
+                  <input
+                    aria-label="環境変数の名前"
+                    value={variable.name}
+                    onChange={(e) => setVariables(updateVariable(form.variables, index, { name: e.target.value }))}
+                    placeholder="LANG"
+                  />
+                  <input
+                    aria-label="環境変数の値"
+                    value={variable.value}
+                    onChange={(e) => setVariables(updateVariable(form.variables, index, { value: e.target.value }))}
+                    placeholder="ja_JP.UTF-8"
+                  />
+                  <button
+                    type="button"
+                    className="secondary icon-only"
+                    aria-label="環境変数を消す"
+                    onClick={() => setVariables(removeVariable(form.variables, index))}
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+              ))}
+              <button type="button" className="secondary" onClick={() => setVariables(addVariable(form.variables))}>
+                <Plus size={18} />
+                環境変数を足す
+              </button>
+            </div>
           )}
           {error && <p className="form-error">{error}</p>}
           {notice && <p className="form-notice">{notice}</p>}

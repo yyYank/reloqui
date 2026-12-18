@@ -22,6 +22,8 @@ export type Task = {
   projectId?: string | null;
   // true なら、実行のたびに作業フォルダのリポジトリから worktree を作り、その中で動かす。AI のランナーだけ
   worktree?: boolean;
+  // CLI を動かすときに足す環境変数。AI のランナーだけ。平文で保存するので秘密情報は入れない
+  variables?: Record<string, string>;
 };
 
 export type NewTask = Omit<Task, "id">;

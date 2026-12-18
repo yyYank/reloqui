@@ -70,6 +70,8 @@ export async function runTask(
   const run = await runStore.start(task.id, now, scheduledAt);
   const options: ExecOptions = {
     cwd: task.cwd,
+    // スケジュールに保存した環境変数は AI のランナーだけに渡す。ollama の CODEX_HOME などランナーが決めるものは上書きできない
+    ...(task.variables && !isCommand(task.agent) && { env: task.variables }),
     ...(liveOutput && { onOutput: (text) => liveOutput.append(run.id, text) }),
   };
   let worktree: Worktree | undefined;

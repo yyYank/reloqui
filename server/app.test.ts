@@ -233,6 +233,29 @@ describe("app", () => {
     expect(await taskStore.list()).toHaveLength(1);
   });
 
+  // AI のランナーでは環境変数を保存し、秘密情報らしい名前は 400 で理由つきで断り、command では環境変数を持たないことを検証する
+  it("POST /api/schedules で環境変数を登録できる", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const post = (agent: string, variables: unknown) =>
+      app.request("/api/schedules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: "同期", prompt: "git pull", schedule: "09:00", agent, cwd: dir, variables }),
+      });
+
+    const created = await post("claude", { LANG: "ja_JP.UTF-8" });
+    const secret = await post("codex", { GH_TOKEN: "x" });
+    const command = await post("command", { LANG: "C" });
+
+    expect(created.status).toBe(201);
+    expect(await created.json()).toMatchObject({ variables: { LANG: "ja_JP.UTF-8" } });
+    expect(secret.status).toBe(400);
+    expect((await secret.json()).error).toContain("TOKEN・SECRET・KEY");
+    expect(command.status).toBe(201);
+    expect(await command.json()).not.toHaveProperty("variables");
+    expect(await taskStore.list()).toHaveLength(2);
+  });
+
   // 手元の ollama で動かす ollama ランナーを選んで登録できることを検証する
   it("POST /api/schedules で ollama ランナーを登録できる", async () => {
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });

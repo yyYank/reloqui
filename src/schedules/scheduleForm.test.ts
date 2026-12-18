@@ -6,8 +6,12 @@ import {
   emptyForm,
   promptLabel,
   removeMcpServer,
+  removeVariable,
   toForm,
+  toRequest,
   updateMcpServer,
+  updateVariable,
+  addVariable,
 } from "./scheduleForm";
 
 describe("defaultOllamaSettings", () => {
@@ -77,7 +81,26 @@ describe("toForm", () => {
       ollama: defaultOllamaSettings,
       projectId: null,
       worktree: false,
+      variables: [],
     });
+  });
+
+  // 保存済みの環境変数を、名前と値の行にして編集フォームに読み込むことを検証する
+  it("環境変数を行にして引き継ぐ", () => {
+    expect(
+      toForm({
+        id: "task-1",
+        title: "同期",
+        prompt: "同期して",
+        schedule: "09:00",
+        agent: "claude",
+        repeat: { type: "daily" },
+        variables: { LANG: "ja_JP.UTF-8", NODE_ENV: "production" },
+      }).variables,
+    ).toEqual([
+      { name: "LANG", value: "ja_JP.UTF-8" },
+      { name: "NODE_ENV", value: "production" },
+    ]);
   });
 
   // worktree で動かす設定を、編集フォームの値に引き継ぐことを検証する
@@ -133,6 +156,7 @@ describe("duplicateForm", () => {
       ollama: defaultOllamaSettings,
       projectId: "p1",
       worktree: false,
+      variables: [{ name: "LANG", value: "C" }],
     };
 
     expect(duplicateForm(form)).toEqual({ ...form, title: "Notion看板の同期（コピー）" });
@@ -169,5 +193,35 @@ describe("promptLabel", () => {
   it("commandならコマンド、AIなら指示文と表示する", () => {
     expect(promptLabel("command")).toBe("コマンド");
     expect(promptLabel("codex")).toBe("指示文");
+  });
+});
+
+describe("環境変数の行", () => {
+  // 空の行を末尾に足し、指定した行だけを書き換え・取り除けることを検証する
+  it("行を足す・書き換える・取り除く", () => {
+    const rows = [{ name: "LANG", value: "C" }];
+
+    expect(addVariable(rows)).toEqual([...rows, { name: "", value: "" }]);
+    expect(updateVariable([...rows, { name: "", value: "" }], 1, { name: "TZ" })).toEqual([
+      ...rows,
+      { name: "TZ", value: "" },
+    ]);
+    expect(removeVariable([...rows, { name: "TZ", value: "" }], 0)).toEqual([{ name: "TZ", value: "" }]);
+  });
+});
+
+describe("toRequest", () => {
+  // 送るときは行を名前と値の組にし、名前の前後の空白を除き、名前が空の行は送らないことを検証する
+  it("環境変数の行を名前と値の組にして送る", () => {
+    const form = {
+      ...emptyForm,
+      variables: [
+        { name: " LANG ", value: "ja_JP.UTF-8" },
+        { name: "", value: "" },
+        { name: "TZ", value: "Asia/Tokyo" },
+      ],
+    };
+
+    expect(toRequest(form)).toEqual({ ...form, variables: { LANG: "ja_JP.UTF-8", TZ: "Asia/Tokyo" } });
   });
 });

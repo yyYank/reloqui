@@ -18,8 +18,8 @@ describe("createClaudeAgent", () => {
     ]);
   });
 
-  // 許可するツールがあれば、--allowedTools のあとに 1 つずつ別の引数として渡すことを検証する
-  it("許可するツールを --allowedTools で渡す", async () => {
+  // 許可するツールは、区切り方の解釈に左右されないよう、--settings の JSON 1 つにまとめて渡すことを検証する
+  it("許可するツールを --settings の permissions.allow で渡す", async () => {
     const calls: { args: string[] }[] = [];
     const agent = createClaudeAgent(
       async (_command, args) => {
@@ -31,6 +31,10 @@ describe("createClaudeAgent", () => {
 
     await agent.ask("起票して", {});
 
-    expect(calls[0].args).toEqual(["-p", "--allowedTools", "Bash(gh issue create:*)", "Read"]);
+    expect(calls[0].args).toEqual([
+      "-p",
+      "--settings",
+      JSON.stringify({ permissions: { allow: ["Bash(gh issue create:*)", "Read"] } }),
+    ]);
   });
 });

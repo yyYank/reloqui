@@ -470,7 +470,7 @@ export function SchedulesPage({ selectedProject }: { selectedProject: string }) 
           )}
           {form.agent === "claude" && (
             <label>
-              許可するツール（任意。1 行に 1 つ。claude -p の --allowedTools に渡し、確認なしで使わせる）
+              許可するツール（任意。1 行に 1 つ。Bash(gh issue list:*) のように書く。確認なしで使わせる）
               <textarea
                 value={form.allowedTools}
                 onChange={(e) => setForm({ ...form, allowedTools: e.target.value })}

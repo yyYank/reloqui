@@ -26,7 +26,7 @@ describe("createClaudeRunner", () => {
     expect(calls).toEqual([
       {
         command: "claude",
-        args: ["-p", "--allowedTools", "Bash(gh issue create:*)"],
+        args: ["-p", "--settings", JSON.stringify({ permissions: { allow: ["Bash(gh issue create:*)"] } })],
         input: withStatusInstruction("起票して"),
       },
     ]);

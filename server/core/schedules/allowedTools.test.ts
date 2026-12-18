@@ -18,6 +18,9 @@ describe("parseAllowedTools", () => {
     expect(parseAllowedTools(["  "])).toBeUndefined();
     expect(parseAllowedTools(["Bash(gh:*)\nRead"])).toBeUndefined();
     expect(parseAllowedTools([1])).toBeUndefined();
+    // ツール名か ツール名(…) の形でないものは断る
+    expect(parseAllowedTools(["gh label create:*"])).toBeUndefined();
+    expect(parseAllowedTools(["Bash(gh issue list:*"])).toBeUndefined();
     expect(parseAllowedTools("Read")).toBeUndefined();
   });
 });

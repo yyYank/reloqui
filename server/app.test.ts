@@ -268,11 +268,14 @@ describe("app", () => {
 
     const created = await post("claude", ["Bash(gh issue create:*)"]);
     const option = await post("claude", ["--dangerously-skip-permissions"]);
+    // Bash( で囲まない値は、claude が指示文と取り違えて起動に失敗するので断る
+    const bare = await post("claude", ["gh label create:*"]);
     const codex = await post("codex", ["Bash(gh issue create:*)"]);
 
     expect(created.status).toBe(201);
     expect(await created.json()).toMatchObject({ allowedTools: ["Bash(gh issue create:*)"] });
     expect(option.status).toBe(400);
+    expect(bare.status).toBe(400);
     expect(codex.status).toBe(201);
     expect(await codex.json()).not.toHaveProperty("allowedTools");
   });

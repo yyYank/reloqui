@@ -24,6 +24,8 @@ export type Task = {
   worktree?: boolean;
   // CLI を動かすときに足す環境変数。AI のランナーだけ。平文で保存するので秘密情報は入れない
   variables?: Record<string, string>;
+  // claude で確認なしに使ってよいツール。claude -p の --allowedTools に渡す。claude だけ
+  allowedTools?: string[];
 };
 
 export type NewTask = Omit<Task, "id">;

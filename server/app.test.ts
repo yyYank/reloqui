@@ -256,6 +256,27 @@ describe("app", () => {
     expect(await taskStore.list()).toHaveLength(2);
   });
 
+  // claude では許可するツールを保存し、- 始まりは 400 で断り、claude 以外では持たないことを検証する
+  it("POST /api/schedules で claude の許可するツールを登録できる", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const post = (agent: string, allowedTools: unknown) =>
+      app.request("/api/schedules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: "起票", prompt: "起票して", schedule: "09:00", agent, cwd: dir, allowedTools }),
+      });
+
+    const created = await post("claude", ["Bash(gh issue create:*)"]);
+    const option = await post("claude", ["--dangerously-skip-permissions"]);
+    const codex = await post("codex", ["Bash(gh issue create:*)"]);
+
+    expect(created.status).toBe(201);
+    expect(await created.json()).toMatchObject({ allowedTools: ["Bash(gh issue create:*)"] });
+    expect(option.status).toBe(400);
+    expect(codex.status).toBe(201);
+    expect(await codex.json()).not.toHaveProperty("allowedTools");
+  });
+
   // 手元の ollama で動かす ollama ランナーを選んで登録できることを検証する
   it("POST /api/schedules で ollama ランナーを登録できる", async () => {
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });

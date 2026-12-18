@@ -36,7 +36,7 @@ export type AppDeps = {
 
 const localHosts = ["localhost", "127.0.0.1"];
 const invalidScheduleMessage =
-  "名前・指示文（コマンド）・時刻(HH:MM)・ランナー・作業フォルダ・環境変数を正しく指定してください（環境変数の名前に TOKEN・SECRET・KEY は使えません）";
+  "名前・指示文（コマンド）・時刻(HH:MM)・ランナー・作業フォルダ・環境変数・許可するツールを正しく指定してください（環境変数の名前に TOKEN・SECRET・KEY は使えません。許可するツールは - で始められません）";
 const missingFolderMessage = "作業フォルダが見つかりません";
 const unknownProjectMessage = "登録されていないプロジェクトです";
 const invalidProjectMessage = "名前を指定し、フォルダにはパスを指定してください";

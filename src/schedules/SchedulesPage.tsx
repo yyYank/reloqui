@@ -468,6 +468,17 @@ export function SchedulesPage({ selectedProject }: { selectedProject: string }) 
               で動かす（実行のたびに、リモートのデフォルトブランチから新しいブランチを作る。作業フォルダは変えない）
             </label>
           )}
+          {form.agent === "claude" && (
+            <label>
+              許可するツール（任意。1 行に 1 つ。claude -p の --allowedTools に渡し、確認なしで使わせる）
+              <textarea
+                value={form.allowedTools}
+                onChange={(e) => setForm({ ...form, allowedTools: e.target.value })}
+                placeholder={"Bash(gh issue create:*)\nBash(gh issue list:*)"}
+                rows={3}
+              />
+            </label>
+          )}
           {!isCommand(form.agent) && (
             <div className="mcp-servers">
               <span className="field-label">環境変数</span>

@@ -17,4 +17,20 @@ describe("createClaudeAgent", () => {
       { command: "claude", args: ["-p"], input: "-IssueとPRを確認して", options: { cwd: "/work" } },
     ]);
   });
+
+  // 許可するツールがあれば、--allowedTools のあとに 1 つずつ別の引数として渡すことを検証する
+  it("許可するツールを --allowedTools で渡す", async () => {
+    const calls: { args: string[] }[] = [];
+    const agent = createClaudeAgent(
+      async (_command, args) => {
+        calls.push({ args });
+        return { stdout: "" };
+      },
+      { allowedTools: ["Bash(gh issue create:*)", "Read"] },
+    );
+
+    await agent.ask("起票して", {});
+
+    expect(calls[0].args).toEqual(["-p", "--allowedTools", "Bash(gh issue create:*)", "Read"]);
+  });
 });

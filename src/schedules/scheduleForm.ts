@@ -38,6 +38,8 @@ export type ScheduleEntry = {
   worktree?: boolean;
   // CLI を動かすときに足す環境変数。AI のランナーだけ
   variables?: Record<string, string>;
+  // claude で確認なしに使ってよいツール
+  allowedTools?: string[];
   lastRun?: LastRun;
 };
 
@@ -59,6 +61,8 @@ export type ScheduleForm = {
   worktree: boolean;
   // 環境変数。ランナーを切り替えても入力した値を失わないよう、command でも持っておく
   variables: VariableRow[];
+  // claude の許可するツール。1 行に 1 つ。ランナーを切り替えても入力した値を失わないよう、ほかのランナーでも持っておく
+  allowedTools: string;
 };
 
 export const emptyForm: ScheduleForm = {
@@ -72,6 +76,7 @@ export const emptyForm: ScheduleForm = {
   projectId: null,
   worktree: false,
   variables: [],
+  allowedTools: "",
 };
 
 export function toForm(entry: ScheduleEntry): ScheduleForm {
@@ -86,15 +91,23 @@ export function toForm(entry: ScheduleEntry): ScheduleForm {
     projectId: entry.projectId ?? null,
     worktree: entry.worktree === true,
     variables: Object.entries(entry.variables ?? {}).map(([name, value]) => ({ name, value })),
+    allowedTools: (entry.allowedTools ?? []).join("\n"),
   };
 }
 
 // サーバーへは環境変数を名前と値の組にして送る。名前が空の行は送らない。名前が使えるかはサーバーで確かめる
-export function toRequest(form: ScheduleForm): Omit<ScheduleForm, "variables"> & { variables: Record<string, string> } {
+export function toRequest(
+  form: ScheduleForm,
+): Omit<ScheduleForm, "variables" | "allowedTools"> & { variables: Record<string, string>; allowedTools: string[] } {
   const variables = Object.fromEntries(
     form.variables.map(({ name, value }) => [name.trim(), value] as const).filter(([name]) => name !== ""),
   );
-  return { ...form, variables };
+  // 許可するツールは 1 行に 1 つ。空の行は送らない
+  const allowedTools = form.allowedTools
+    .split("\n")
+    .map((tool) => tool.trim())
+    .filter((tool) => tool !== "");
+  return { ...form, variables, allowedTools };
 }
 
 export function addVariable(rows: VariableRow[]): VariableRow[] {

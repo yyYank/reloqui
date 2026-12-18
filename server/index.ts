@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app";
-import { createClaudeAgent } from "./core/runs/agents/claudeAgent";
+import { createClaudeRunner } from "./core/runs/claudeRunner";
 import { createCodexAgent } from "./core/runs/agents/codexAgent";
 import { createOllamaRunner } from "./core/runs/ollamaRunner";
 import { execWithStdin } from "./core/runs/exec";
@@ -34,7 +34,7 @@ const deps = {
   settingsStore,
   suggestionStore: new JsonSuggestionStore(join(dataDir, "suggestions.json")),
   runners: {
-    claude: createAgentRunner(createClaudeAgent()),
+    claude: createClaudeRunner(),
     codex: createAgentRunner(createCodexAgent()),
     ollama: createOllamaRunner(dataDir, undefined, undefined, allowedCommands),
     command: createCommandRunner(allowedCommands),

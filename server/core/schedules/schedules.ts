@@ -4,6 +4,7 @@ import type { Project } from "../projects/projectStore";
 import { projectIdOf } from "../projects/taskProject";
 import type { JsonRunStore, Run } from "../runs/runStore";
 import { defaultOllamaSettings, parseOllamaSettings } from "./ollamaSettings";
+import { parseAllowedTools } from "./allowedTools";
 import { parseVariables } from "./variables";
 import type { Repeat } from "./schedule";
 import type { AgentName, JsonTaskStore, NewTask, Task } from "./taskStore";
@@ -85,10 +86,8 @@ function parseRepeat(value: unknown): Repeat | undefined {
 }
 
 export function parseNewSchedule(body: unknown): NewTask | undefined {
-  const { title, prompt, schedule, agent, cwd, repeat, projectId, worktree, variables } = (body ?? {}) as Record<
-    string,
-    unknown
-  >;
+  const { title, prompt, schedule, agent, cwd, repeat, projectId, worktree, variables, allowedTools } = (body ??
+    {}) as Record<string, unknown>;
   if (!isFilled(title) || !isFilled(prompt) || !isTime(schedule) || !isFilled(cwd)) {
     return undefined;
   }
@@ -108,6 +107,11 @@ export function parseNewSchedule(body: unknown): NewTask | undefined {
   if (!parsedVariables) {
     return undefined;
   }
+  // 許可するツールは claude だけの仕組み。ほかのランナーでは持たない
+  const parsedTools = agent === "claude" ? parseAllowedTools(allowedTools) : [];
+  if (!parsedTools) {
+    return undefined;
+  }
   const task: NewTask = {
     title,
     prompt,
@@ -119,6 +123,7 @@ export function parseNewSchedule(body: unknown): NewTask | undefined {
     // worktree で動かすのは AI のランナーだけ。command は作業フォルダで動かす
     ...(worktree === true && agent !== "command" && { worktree: true }),
     ...(Object.keys(parsedVariables).length > 0 && { variables: parsedVariables }),
+    ...(parsedTools.length > 0 && { allowedTools: parsedTools }),
   };
   if (agent !== "ollama") {
     return task;

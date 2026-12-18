@@ -82,6 +82,7 @@ describe("toForm", () => {
       projectId: null,
       worktree: false,
       variables: [],
+      allowedTools: "",
     });
   });
 
@@ -101,6 +102,21 @@ describe("toForm", () => {
       { name: "LANG", value: "ja_JP.UTF-8" },
       { name: "NODE_ENV", value: "production" },
     ]);
+  });
+
+  // 保存済みの許可するツールを、1 行に 1 つ並べて編集フォームに読み込むことを検証する
+  it("許可するツールを 1 行に 1 つ並べて引き継ぐ", () => {
+    expect(
+      toForm({
+        id: "task-1",
+        title: "起票",
+        prompt: "起票して",
+        schedule: "09:00",
+        agent: "claude",
+        repeat: { type: "daily" },
+        allowedTools: ["Bash(gh issue create:*)", "Read"],
+      }).allowedTools,
+    ).toBe("Bash(gh issue create:*)\nRead");
   });
 
   // worktree で動かす設定を、編集フォームの値に引き継ぐことを検証する
@@ -157,6 +173,7 @@ describe("duplicateForm", () => {
       projectId: "p1",
       worktree: false,
       variables: [{ name: "LANG", value: "C" }],
+      allowedTools: "Read",
     };
 
     expect(duplicateForm(form)).toEqual({ ...form, title: "Notion看板の同期（コピー）" });
@@ -222,6 +239,17 @@ describe("toRequest", () => {
       ],
     };
 
-    expect(toRequest(form)).toEqual({ ...form, variables: { LANG: "ja_JP.UTF-8", TZ: "Asia/Tokyo" } });
+    expect(toRequest(form)).toEqual({
+      ...form,
+      variables: { LANG: "ja_JP.UTF-8", TZ: "Asia/Tokyo" },
+      allowedTools: [],
+    });
+  });
+
+  // 許可するツールは行ごとに分け、前後の空白を除き、空の行は送らないことを検証する
+  it("許可するツールを行ごとに分けて送る", () => {
+    const form = { ...emptyForm, allowedTools: " Bash(gh issue create:*) \n\nRead\n" };
+
+    expect(toRequest(form).allowedTools).toEqual(["Bash(gh issue create:*)", "Read"]);
   });
 });

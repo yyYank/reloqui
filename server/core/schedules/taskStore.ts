@@ -26,6 +26,10 @@ export type Task = {
   variables?: Record<string, string>;
   // claude で確認なしに使ってよいツール。claude -p の --settings の permissions.allow に渡す。claude だけ
   allowedTools?: string[];
+  // true なら停止中。登録は残し、時刻が来ても動かさない
+  paused?: boolean;
+  // 最後に再開した時刻（ISO 8601）。これより前の予定は、過ぎた分として動かさない
+  resumedAt?: string;
 };
 
 export type NewTask = Omit<Task, "id">;
@@ -57,16 +61,36 @@ export class JsonTaskStore {
   }
 
   async update(id: string, input: NewTask): Promise<Task | undefined> {
+    // 停止中かどうかは編集では変えない。引き継がないと、保存しただけで再開してしまう
+    return this.replace(id, ({ paused, resumedAt }) => ({
+      id,
+      ...input,
+      ...(paused && { paused }),
+      ...(resumedAt && { resumedAt }),
+    }));
+  }
+
+  private async replace(id: string, change: (task: Task) => Task): Promise<Task | undefined> {
     const tasks = await this.list();
-    if (!tasks.some((task) => task.id === id)) {
+    const current = tasks.find((task) => task.id === id);
+    if (!current) {
       return undefined;
     }
-    const updated: Task = { id, ...input };
+    const updated = change(current);
     await writeJson(
       this.filePath,
       tasks.map((task) => (task.id === id ? updated : task)),
     );
     return updated;
+  }
+
+  async pause(id: string): Promise<Task | undefined> {
+    return this.replace(id, ({ resumedAt: _, ...task }) => ({ ...task, paused: true }));
+  }
+
+  // 停止していないタスクには再開した時刻を残さない。残すと、動くはずの予定を飛ばしてしまう
+  async resume(id: string, now = new Date()): Promise<Task | undefined> {
+    return this.replace(id, ({ paused, ...task }) => (paused ? { ...task, resumedAt: now.toISOString() } : task));
   }
 
   async delete(id: string): Promise<boolean> {

@@ -430,6 +430,23 @@ describe("app", () => {
     expect(prompts).toEqual([withStatusInstruction("同期して")]);
   });
 
+  // 停止すると一覧に停止中と出て、再開すると消えること、存在しない ID は 404 になることを検証する
+  it("POST /api/schedules/:id/pause で停止し、resume で再開する", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const task = await taskStore.create({ title: "同期", prompt: "同期して", schedule: "09:00" });
+    const post = (id: string, action: string) => app.request(`/api/schedules/${id}/${action}`, { method: "POST" });
+    const listed = async () => (await (await app.request("/api/schedules")).json())[0];
+
+    expect((await post(task.id, "pause")).status).toBe(200);
+    expect((await listed()).paused).toBe(true);
+
+    expect((await post(task.id, "resume")).status).toBe(200);
+    expect((await listed()).paused).toBeUndefined();
+
+    expect((await post("missing", "pause")).status).toBe(404);
+    expect((await post("missing", "resume")).status).toBe(404);
+  });
+
   // 存在しない定期実行は今すぐ実行できないことを検証する
   it("POST /api/schedules/:id/run は存在しないIDを 404 にする", async () => {
     const res = await createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners }).request(

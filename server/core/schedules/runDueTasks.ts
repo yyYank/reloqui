@@ -3,7 +3,7 @@ import type { JsonRunStore } from "../runs/runStore";
 import { type Runner, runTask } from "../runs/runTask";
 import type { TaskMemoryStore } from "./taskMemory";
 import type { Worktrees } from "../runs/worktree";
-import { isDue, scheduledTimeToday } from "./schedule";
+import { isTaskDue, scheduledTimeToday } from "./schedule";
 import type { AgentName, JsonTaskStore, Task } from "./taskStore";
 
 export type RunDueTasksDeps = {
@@ -90,16 +90,28 @@ export class TaskScheduler {
   private async dueTasks(now: Date): Promise<Task[]> {
     const due: Task[] = [];
     for (const task of await this.deps.taskStore.list()) {
-      if (!task.schedule || this.inFlight.has(task.id)) {
+      if (this.inFlight.has(task.id)) {
         continue;
       }
-      const latest = await this.deps.runStore.latestByTask(task.id);
-      const lastRunAt = latest ? new Date(latest.startedAt) : undefined;
-      if (isDue(task.schedule, lastRunAt, now, task.repeat)) {
+      if (await this.isDueNow(task, now)) {
         due.push(task);
       }
     }
     return due;
+  }
+
+  private async isDueNow(task: Task, now: Date): Promise<boolean> {
+    const latest = await this.deps.runStore.latestByTask(task.id);
+    return isTaskDue(task, latest && new Date(latest.startedAt), now);
+  }
+
+  // 順番を待つあいだに停止したか。待つあいだに再開していても、過ぎた分は飛ばす
+  private async pausedWhileWaiting(task: Task, now: Date): Promise<boolean> {
+    const current = await this.deps.taskStore.get(task.id);
+    if (!current?.paused && current?.resumedAt === task.resumedAt) {
+      return false;
+    }
+    return current !== undefined && !(await this.isDueNow(current, now));
   }
 
   private track(work: Promise<void>): void {
@@ -112,6 +124,10 @@ export class TaskScheduler {
       this.inFlight.add(task.id);
     }
     for (const task of tasks) {
+      if (await this.pausedWhileWaiting(task, now)) {
+        this.inFlight.delete(task.id);
+        continue;
+      }
       await this.runOne(task, now);
     }
   }

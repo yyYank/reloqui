@@ -56,6 +56,19 @@ describe("getActivity", () => {
     });
   });
 
+  // 停止中のタスクと、再開した日の過ぎた予定は、予定にも順番待ちにも出ないことを検証する
+  it("停止中のタスクは planned にも queued にも出ない", async () => {
+    const later = await taskStore.create({ title: "夕方", prompt: "p", schedule: "18:00" });
+    const passed = await taskStore.create({ title: "朝", prompt: "p", schedule: "09:00" });
+    await taskStore.pause(later.id);
+    await taskStore.pause(passed.id);
+    expect(await activity()).toMatchObject({ planned: [], queued: [] });
+
+    await taskStore.resume(later.id, at(11));
+    await taskStore.resume(passed.id, at(11));
+    expect(await activity()).toMatchObject({ planned: [{ taskId: later.id }], queued: [] });
+  });
+
   // 手動の実行と巡回の実行が重なったとき、どちらも running に入ることを検証する。ランナーの指定がないタスクは claude で動く
   it("重なった実行は running に 2 件入る", async () => {
     const task = await taskStore.create({ title: "棚卸し", prompt: "p" });

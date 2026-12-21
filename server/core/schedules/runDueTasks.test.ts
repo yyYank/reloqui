@@ -47,6 +47,63 @@ describe("runDueTasks", () => {
     expect(prompts).toEqual([withStatusInstruction("棚卸しして")]);
   });
 
+  // 停止中は動かさず、再開した日の過ぎた予定は飛ばして、次の予定から動かすことを検証する
+  it("停止中は動かさず、再開したら次の予定から動かす", async () => {
+    const taskStore = new JsonTaskStore(join(dir, "tasks.json"));
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const task = await taskStore.create({ title: "棚卸し", prompt: "棚卸しして", schedule: "09:00" });
+    const runners = sameRunners(createAgentRunner({ ask: async () => "ok" }));
+    const tickAt = (day: number, hours: number, minutes: number) => {
+      const now = new Date(2026, 10, day, hours, minutes);
+      return runDueTasks({ taskStore, runStore, runners }, now, () => now);
+    };
+
+    await taskStore.pause(task.id);
+    await tickAt(27, 9, 30);
+    expect(await runStore.list()).toHaveLength(0);
+
+    await taskStore.resume(task.id, new Date(2026, 10, 27, 10, 0));
+    await tickAt(27, 10, 1);
+    expect(await runStore.list()).toHaveLength(0);
+
+    await tickAt(28, 9, 0);
+    expect(await runStore.list()).toHaveLength(1);
+  });
+
+  // 予定の時刻より前に再開したら、その日の予定から動かすことを検証する
+  it("予定の時刻より前に再開したら、その日に動かす", async () => {
+    const taskStore = new JsonTaskStore(join(dir, "tasks.json"));
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const task = await taskStore.create({ title: "棚卸し", prompt: "棚卸しして", schedule: "09:00" });
+    const runners = sameRunners(createAgentRunner({ ask: async () => "ok" }));
+    await taskStore.pause(task.id);
+    await taskStore.resume(task.id, new Date(2026, 10, 27, 8, 0));
+
+    await runDueTasks({ taskStore, runStore, runners }, new Date(2026, 10, 27, 9, 0));
+
+    expect(await runStore.list()).toHaveLength(1);
+  });
+
+  // 前の実行を待っているあいだに停止したタスクは、順番が来ても動かさないことを検証する
+  it("順番待ちのあいだに停止したタスクは動かさない", async () => {
+    const taskStore = new JsonTaskStore(join(dir, "tasks.json"));
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const first = await taskStore.create({ title: "1つ目", prompt: "1", schedule: "09:00" });
+    const second = await taskStore.create({ title: "2つ目", prompt: "2", schedule: "09:00" });
+    const runners = sameRunners(
+      createAgentRunner({
+        ask: async () => {
+          await taskStore.pause(second.id);
+          return "ok";
+        },
+      }),
+    );
+
+    await runDueTasks({ taskStore, runStore, runners }, new Date(2026, 10, 27, 9, 0));
+
+    expect((await runStore.list()).map((run) => run.taskId)).toEqual([first.id]);
+  });
+
   // タスクに指定したエージェントで実行され、未指定ならclaudeになることを検証する
   it("タスクごとに指定したエージェントで実行する", async () => {
     const taskStore = new JsonTaskStore(join(dir, "tasks.json"));

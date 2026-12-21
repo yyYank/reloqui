@@ -138,6 +138,17 @@ export function createApp({
     (await taskStore.delete(c.req.param("id"))) ? c.body(null, 204) : c.json({ error: "not found" }, 404),
   );
 
+  // 停止しても登録は残す。実行中のものは止めず、「今すぐ実行」も使える
+  app.post("/schedules/:id/pause", async (c) => {
+    const task = await taskStore.pause(c.req.param("id"));
+    return task ? c.json(task) : c.json({ error: "not found" }, 404);
+  });
+
+  app.post("/schedules/:id/resume", async (c) => {
+    const task = await taskStore.resume(c.req.param("id"));
+    return task ? c.json(task) : c.json({ error: "not found" }, 404);
+  });
+
   // CLI の実行は数分かかるので待たずに返し、結果は実行の記録（Inbox）に残す
   app.post("/schedules/:id/run", async (c) => {
     const task = await taskStore.get(c.req.param("id"));

@@ -37,6 +37,47 @@ describe("JsonTaskStore", () => {
     expect(await store.list()).toEqual([expected]);
   });
 
+  // 停止すると停止中の印が付き、再開すると印が消えて再開した時刻が残ることを検証する
+  it("タスクを停止し、再開できる", async () => {
+    const store = new JsonTaskStore(join(dir, "tasks.json"));
+    const task = await store.create({ title: "同期", prompt: "同期して", schedule: "09:00" });
+    const resumedAt = new Date(2026, 10, 27, 10, 0);
+
+    expect(await store.pause(task.id)).toEqual({ ...task, paused: true });
+    expect(await store.get(task.id)).toEqual({ ...task, paused: true });
+
+    expect(await store.resume(task.id, resumedAt)).toEqual({ ...task, resumedAt: resumedAt.toISOString() });
+    expect(await store.get(task.id)).toEqual({ ...task, resumedAt: resumedAt.toISOString() });
+  });
+
+  // 停止していないタスクを再開しても、再開した時刻を残さず、その日の予定を飛ばさないことを検証する
+  it("停止していないタスクを再開しても変わらない", async () => {
+    const store = new JsonTaskStore(join(dir, "tasks.json"));
+    const task = await store.create({ title: "同期", prompt: "同期して", schedule: "09:00" });
+
+    expect(await store.resume(task.id)).toEqual(task);
+    expect(await store.pause("missing")).toBeUndefined();
+    expect(await store.resume("missing")).toBeUndefined();
+  });
+
+  // 編集で中身を置き換えても、停止中の印と再開した時刻は引き継ぐことを検証する
+  it("更新しても停止中と再開した時刻を保つ", async () => {
+    const store = new JsonTaskStore(join(dir, "tasks.json"));
+    const task = await store.create({ title: "同期", prompt: "同期して", schedule: "09:00" });
+    const input = { title: "Notion同期", prompt: "同期して", schedule: "09:00" };
+
+    await store.pause(task.id);
+    expect(await store.update(task.id, input)).toEqual({ id: task.id, ...input, paused: true });
+
+    const resumedAt = new Date(2026, 10, 27, 10, 0);
+    await store.resume(task.id, resumedAt);
+    expect(await store.update(task.id, input)).toEqual({
+      id: task.id,
+      ...input,
+      resumedAt: resumedAt.toISOString(),
+    });
+  });
+
   // 削除したタスクは一覧から消え、存在しないIDの更新・削除は見つからない扱いになることを検証する
   it("タスクを削除すると一覧から消える", async () => {
     const store = new JsonTaskStore(join(dir, "tasks.json"));

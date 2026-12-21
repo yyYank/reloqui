@@ -40,6 +40,8 @@ export type ScheduleEntry = {
   variables?: Record<string, string>;
   // claude で確認なしに使ってよいツール
   allowedTools?: string[];
+  // 停止中。時刻が来ても動かない
+  paused?: boolean;
   lastRun?: LastRun;
 };
 

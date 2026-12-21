@@ -1,4 +1,4 @@
-import { Brain, Calendar, Copy, Play, Plus, Save, Trash2, Undo2, X } from "lucide-react";
+import { Brain, Calendar, Copy, Pause, Play, Plus, RotateCcw, Save, Trash2, Undo2, X } from "lucide-react";
 import { type SubmitEvent, useEffect, useState } from "react";
 import { renderMarkdown } from "../markdown/renderMarkdown";
 import { defaultProjectId, matchesProject } from "../projects/projectFilter";
@@ -180,6 +180,27 @@ export function SchedulesPage({ selectedProject }: { selectedProject: string }) 
     await load();
   };
 
+  // 入力中の内容は保存せず、停止中かどうかだけを切り替える
+  const togglePaused = async () => {
+    if (!editing) {
+      return;
+    }
+    setError(undefined);
+    setNotice(undefined);
+    const action = editing.paused ? "resume" : "pause";
+    const res = await fetch(`/api/schedules/${editing.id}/${action}`, { method: "POST" });
+    if (!res.ok) {
+      setError(editing.paused ? "再開できませんでした" : "停止できませんでした");
+      return;
+    }
+    setNotice(
+      editing.paused
+        ? "再開しました。過ぎた分は飛ばし、次の予定から動きます。"
+        : "停止しました。再開するまで、予定の時刻が来ても動きません。",
+    );
+    await load();
+  };
+
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(undefined);
@@ -243,6 +264,7 @@ export function SchedulesPage({ selectedProject }: { selectedProject: string }) 
                 <span className="schedule-row-body">
                   <span className="inbox-row-head">
                     <span className="inbox-row-title">{entry.title}</span>
+                    {entry.paused && <span className="agent-badge">停止中</span>}
                     <span className="agent-badge">{entry.agent}</span>
                     <span className="agent-badge">{projectLabel(entry.projectId ?? null, projects)}</span>
                     {entry.worktree && <span className="agent-badge">worktree</span>}
@@ -530,6 +552,10 @@ export function SchedulesPage({ selectedProject }: { selectedProject: string }) 
                 <button type="button" className="secondary" onClick={runNow}>
                   <Play size={18} />
                   今すぐ実行
+                </button>
+                <button type="button" className="secondary" onClick={togglePaused}>
+                  {editing?.paused ? <RotateCcw size={18} /> : <Pause size={18} />}
+                  {editing?.paused ? "再開" : "停止"}
                 </button>
                 <button type="button" className="secondary" onClick={duplicate}>
                   <Copy size={18} />

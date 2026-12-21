@@ -4,7 +4,7 @@ import { projectIdOf, runProjectId } from "../projects/taskProject";
 import { defaultTimeoutMs } from "../runs/exec";
 import type { LastOutput, LiveOutput } from "../runs/liveOutput";
 import type { JsonRunStore, Run } from "../runs/runStore";
-import { earliestDue, isDue, scheduledTimeToday } from "../schedules/schedule";
+import { earliestDue, isTaskDue, scheduledTimeToday } from "../schedules/schedule";
 import type { AgentName, JsonTaskStore, Task } from "../schedules/taskStore";
 import type { JsonSettingsStore } from "../settings/settingsStore";
 import { suggestionFolder } from "../suggestions/runSuggestions";
@@ -68,13 +68,13 @@ function lastRunAt(taskId: string, runs: Run[]): Date | undefined {
 
 type Schedules = { planned: PlannedRun[]; queued: PlannedRun[] };
 
-// 時刻の前なら予定、過ぎていて巡回がまだ動かしていなければ順番待ち。動かすかどうかの判定は巡回と同じ isDue を使う
+// 時刻の前なら予定、過ぎていて巡回がまだ動かしていなければ順番待ち。動かすかどうかの判定は巡回と同じ isTaskDue を使う。停止中のタスクはどちらにも出さない
 function taskSchedules(tasks: Task[], projects: Project[], runs: Run[], now: Date): Schedules {
   const planned: PlannedRun[] = [];
   const queued: PlannedRun[] = [];
   for (const task of tasks) {
     const scheduledAt = task.schedule && scheduledTimeToday(task.schedule, now, task.repeat);
-    if (!task.schedule || !scheduledAt) {
+    if (task.paused || !scheduledAt) {
       continue;
     }
     const entry = {
@@ -85,7 +85,7 @@ function taskSchedules(tasks: Task[], projects: Project[], runs: Run[], now: Dat
     };
     if (now < scheduledAt) {
       planned.push(entry);
-    } else if (isDue(task.schedule, lastRunAt(task.id, runs), now, task.repeat)) {
+    } else if (isTaskDue(task, lastRunAt(task.id, runs), now)) {
       queued.push(entry);
     }
   }

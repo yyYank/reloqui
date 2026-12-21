@@ -35,6 +35,20 @@ export function isDue(
   return lastRunAt === undefined || lastRunAt < scheduledAt;
 }
 
+type PausableSchedule = { schedule?: string; repeat?: Repeat; paused?: boolean; resumedAt?: string };
+
+// 停止中のタスクと、再開した時刻までに過ぎた予定は動かさない
+export function isTaskDue(task: PausableSchedule, lastRunAt: Date | undefined, now: Date): boolean {
+  if (!task.schedule || task.paused) {
+    return false;
+  }
+  const scheduledAt = scheduledTimeToday(task.schedule, now, task.repeat);
+  if (task.resumedAt && scheduledAt && scheduledAt <= new Date(task.resumedAt)) {
+    return false;
+  }
+  return isDue(task.schedule, lastRunAt, now, task.repeat);
+}
+
 // 1 日に何度かある時刻のうち、過ぎていてまだ動かしていない、いちばん早いもの。過ぎた分は 1 回の実行でまとめて済ませる
 export function earliestDue(times: string[], lastRunAt: Date | undefined, now: Date): Date | undefined {
   return times

@@ -6,6 +6,7 @@ import type { LiveOutput } from "../runs/liveOutput";
 import type { JsonProjectStore, Project } from "../projects/projectStore";
 import { projectIdOf } from "../projects/taskProject";
 import type { JsonRunStore, Run } from "../runs/runStore";
+import type { RunStops } from "../runs/runStops";
 import { earliestDue } from "../schedules/schedule";
 import type { JsonSettingsStore } from "../settings/settingsStore";
 import { collectFolderState, type RecentRun, suggestionPrompt } from "./suggestionContext";
@@ -27,6 +28,8 @@ export type RunSuggestionsDeps = {
   agent: Agent;
   // 省略すると途中の出力を持たない
   liveOutput?: LiveOutput;
+  // 省略すると人が途中で止められない
+  runStops?: RunStops;
   logError?: (message: string) => void;
 };
 
@@ -80,6 +83,7 @@ export async function runSuggestions(deps: RunSuggestionsDeps, now: Date): Promi
     exec,
     agent,
     liveOutput,
+    runStops,
     logError = console.error,
   } = deps;
   const { suggestions } = await settingsStore.get();
@@ -102,6 +106,7 @@ export async function runSuggestions(deps: RunSuggestionsDeps, now: Date): Promi
   }
 
   const run = await runStore.start(SUGGEST_TASK_ID, now, scheduledAt);
+  const signal = runStops?.begin(run.id);
   try {
     const runs = await runStore.list();
     const states = await Promise.all(
@@ -116,6 +121,7 @@ export async function runSuggestions(deps: RunSuggestionsDeps, now: Date): Promi
     const output = await agent.ask(prompt, {
       cwd: codexFolder,
       ...(liveOutput && { onOutput: (text) => liveOutput.append(run.id, text) }),
+      ...(signal && { signal }),
     });
     await runStore.succeed(run.id, output);
     await suggestionStore.addMany(
@@ -131,5 +137,6 @@ export async function runSuggestions(deps: RunSuggestionsDeps, now: Date): Promi
     await runStore.fail(run.id, message);
   } finally {
     liveOutput?.clear(run.id);
+    runStops?.clear(run.id);
   }
 }

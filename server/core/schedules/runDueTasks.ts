@@ -1,5 +1,6 @@
 import type { LiveOutput } from "../runs/liveOutput";
 import type { JsonRunStore } from "../runs/runStore";
+import type { RunStops } from "../runs/runStops";
 import { type Runner, runTask } from "../runs/runTask";
 import type { TaskMemoryStore } from "./taskMemory";
 import type { Worktrees } from "../runs/worktree";
@@ -12,6 +13,7 @@ export type RunDueTasksDeps = {
   runners: Record<AgentName, Runner>;
   memoryStore?: TaskMemoryStore;
   liveOutput?: LiveOutput;
+  runStops?: RunStops;
   // worktree で動かすタスクの worktree を作る
   worktrees?: Worktrees;
   // worktree で動かす実行を、同時にいくつまで動かすか。省略すると 3
@@ -142,6 +144,7 @@ export class TaskScheduler {
           runner: this.deps.runners[task.agent ?? "claude"],
           memoryStore: this.deps.memoryStore,
           liveOutput: this.deps.liveOutput,
+          runStops: this.deps.runStops,
           worktrees: this.deps.worktrees,
         },
         this.clock(),

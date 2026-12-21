@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { StringDecoder } from "node:string_decoder";
 import { childPath, defaultChildPathOptions } from "./childPath";
+import { killTree } from "./killTree";
 
 export type ExecOptions = {
   cwd?: string;
@@ -9,6 +10,10 @@ export type ExecOptions = {
   env?: Record<string, string>;
   // 出力（stdout と stderr）が届くたびに呼ぶ。渡さなければ、終わってからまとめて返すだけ
   onOutput?: (text: string) => void;
+  // 人が止めたときの合図。届いたら、動かしているコマンドを子孫のプロセスごと止める
+  signal?: AbortSignal;
+  // 終了を頼んでから、強制終了するまで待つ時間
+  killGraceMs?: number;
 };
 
 export type Exec = (
@@ -20,6 +25,9 @@ export type Exec = (
 
 // CLI が止まったままだと後の定期実行もすべて待たされるので、既定で 60 分で打ち切る
 export const defaultTimeoutMs = 60 * 60_000;
+
+const defaultKillGraceMs = 5_000;
+const stoppedMessage = "人が停止しました";
 
 function formatDuration(ms: number): string {
   return ms >= 60_000 ? `${Math.round(ms / 60_000)}分` : `${ms / 1000}秒`;
@@ -34,6 +42,10 @@ export function execWithStdin(
   input: string,
   options: ExecOptions,
 ): Promise<{ stdout: string }> {
+  const { signal: stopSignal } = options;
+  if (stopSignal?.aborted) {
+    return Promise.reject(new Error(stoppedMessage));
+  }
   return new Promise((resolve, reject) => {
     const timeout = options.timeoutMs ?? defaultTimeoutMs;
     // 今の環境変数に足す。PATH は作業フォルダの mise.toml に合う版で動くよう作り直す。env で PATH を渡したらそれを使う
@@ -50,6 +62,15 @@ export function execWithStdin(
       timedOut = true;
       child.kill();
     }, timeout);
+    const stop = () => {
+      clearTimeout(timer);
+      void killTree(child, options.killGraceMs ?? defaultKillGraceMs);
+    };
+    stopSignal?.addEventListener("abort", stop, { once: true });
+    const finish = () => {
+      clearTimeout(timer);
+      stopSignal?.removeEventListener("abort", stop);
+    };
 
     // 文字の途中で分かれて届くことがあるので、stdout と stderr を別々につないで文字に直す
     const notifier = () => {
@@ -76,13 +97,17 @@ export function execWithStdin(
     child.stdin.on("error", () => {});
 
     child.on("error", (error) => {
-      clearTimeout(timer);
+      finish();
       reject(new Error(`${error.message}\n${stderrTail.toString()}`));
     });
     child.on("close", (code, signal) => {
-      clearTimeout(timer);
+      finish();
       const stdout = Buffer.concat(stdoutChunks).toString();
       const stderr = stderrTail.toString();
+      if (stopSignal?.aborted) {
+        reject(new Error(`${stoppedMessage}\n${stdout}\n${stderr}`));
+        return;
+      }
       if (timedOut) {
         reject(new Error(`タイムアウトしました（${formatDuration(timeout)}）\n${stdout}\n${stderr}`));
         return;

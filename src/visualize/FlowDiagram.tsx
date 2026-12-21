@@ -44,11 +44,16 @@ export function FlowDiagram({
   now,
   scope,
   projectLabelOf,
+  stoppingIds,
+  onStop,
 }: {
   activity: Activity;
   now: Date;
   scope: string;
   projectLabelOf: (projectId: string | null) => string;
+  // 停止を頼んで、まだ終わっていない実行
+  stoppingIds: string[];
+  onStop: (run: { id: string; title: string }) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const flow = flowOf(activity);
@@ -89,6 +94,17 @@ export function FlowDiagram({
                           </span>
                         )}
                       </div>
+                      {card.station === "running" && (
+                        <button
+                          type="button"
+                          className="activity-stop"
+                          aria-label={`「${card.title}」を停止`}
+                          disabled={stoppingIds.includes(card.runId)}
+                          onClick={() => onStop({ id: card.runId, title: card.title })}
+                        >
+                          {stoppingIds.includes(card.runId) ? "停止しています" : "停止"}
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>

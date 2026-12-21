@@ -18,13 +18,15 @@ const plan = (taskId: string, scheduledAt: string) => ({
   scheduledAt,
 });
 
-const render = (part: Partial<Activity>) =>
+const render = (part: Partial<Activity>, stoppingIds: string[] = []) =>
   renderToStaticMarkup(
     <FlowDiagram
       activity={{ planned: [], queued: [], running: [], today: [], timeoutMinutes: 30, ...part }}
       now={new Date("2026-11-27T09:03:12.000Z")}
       scope="all"
       projectLabelOf={() => "認証基盤"}
+      stoppingIds={stoppingIds}
+      onStop={() => {}}
     />,
   );
 
@@ -38,6 +40,23 @@ describe("FlowDiagram", () => {
     expect(html).toContain("Issue の棚卸し");
     expect(html).toContain("認証基盤");
     expect(html).toContain("3分12秒 ／ 30分で打ち切り");
+  });
+
+  // 停止のボタンは実行中の札にだけ出て、頼んだあとは終わるまで押せないことを検証する
+  it("実行中の札にだけ停止のボタンを出す", () => {
+    const html = render(
+      {
+        running: [run("a", "PR の確認"), run("b", "同期")],
+        queued: [plan("c", "2026-11-27T09:00:00.000Z")],
+        today: [{ ...run("r", "棚卸し"), state: "done", finishedAt: "2026-11-27T09:01:00.000Z" }],
+      },
+      ["b"],
+    );
+
+    expect(html.match(/<button/g)).toHaveLength(2);
+    expect(html).toContain('aria-label="「PR の確認」を停止"');
+    expect(html.match(/disabled=""/g)).toHaveLength(1);
+    expect(html).toContain("停止しています");
   });
 
   // 途中の出力がある札にだけ最後の 1 行と届いてからの時間が出て、HTML として解釈されないことを検証する

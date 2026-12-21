@@ -3,6 +3,7 @@ import type { ExecOptions } from "./exec";
 import type { LiveOutput } from "./liveOutput";
 import { type Outcome, parseOutcome, withStatusInstruction } from "./outcome";
 import type { JsonRunStore, Run } from "./runStore";
+import type { RunStops } from "./runStops";
 import type { Task } from "../schedules/taskStore";
 import { extractMemory, type TaskMemoryStore, withMemory } from "../schedules/taskMemory";
 import { isCommand } from "./commandRunner";
@@ -33,6 +34,8 @@ export type RunTaskDeps = {
   memoryStore?: TaskMemoryStore;
   // 省略すると途中の出力を持たない
   liveOutput?: LiveOutput;
+  // 省略すると人が途中で止められない
+  runStops?: RunStops;
   logError?: (message: string) => void;
   // worktree で動かすタスクの worktree を作る。省略すると worktree で動かすタスクは失敗する
   worktrees?: Worktrees;
@@ -62,7 +65,16 @@ async function prepareWorktree(
 
 export async function runTask(
   task: Task,
-  { runStore, runner, memoryStore, liveOutput, logError = console.error, worktrees, reuseWorktree }: RunTaskDeps,
+  {
+    runStore,
+    runner,
+    memoryStore,
+    liveOutput,
+    runStops,
+    logError = console.error,
+    worktrees,
+    reuseWorktree,
+  }: RunTaskDeps,
   now = new Date(),
   // 巡回から動かすときだけ渡す
   scheduledAt?: Date,
@@ -73,6 +85,7 @@ export async function runTask(
     // スケジュールに保存した環境変数は AI のランナーだけに渡す。ollama の CODEX_HOME などランナーが決めるものは上書きできない
     ...(task.variables && !isCommand(task.agent) && { env: task.variables }),
     ...(liveOutput && { onOutput: (text) => liveOutput.append(run.id, text) }),
+    ...(runStops && { signal: runStops.begin(run.id) }),
   };
   let worktree: Worktree | undefined;
   try {
@@ -106,6 +119,7 @@ export async function runTask(
     await runStore.fail(run.id, message);
   } finally {
     liveOutput?.clear(run.id);
+    runStops?.clear(run.id);
   }
   if (worktree && worktrees) {
     await removeIfUnchanged(worktree, { runStore, worktrees, logError });

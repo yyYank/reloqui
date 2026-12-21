@@ -196,6 +196,21 @@
   border-color: var(--accent);
 }
 
+.activity-stop {
+  flex: none;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--review-text);
+  font-size: 12px;
+}
+
+.activity-stop:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
 .activity-card-body {
   flex: 1;
   min-width: 0;

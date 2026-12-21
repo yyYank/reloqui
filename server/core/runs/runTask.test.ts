@@ -7,6 +7,7 @@ import type { ExecOptions } from "./exec";
 import { LiveOutput } from "./liveOutput";
 import { withStatusInstruction } from "./outcome";
 import { JsonRunStore } from "./runStore";
+import { RunStops } from "./runStops";
 import { createAgentRunner, runTask } from "./runTask";
 import { FileTaskMemoryStore, withMemory } from "../schedules/taskMemory";
 
@@ -62,6 +63,29 @@ describe("runTask", () => {
       output: "棚卸し結果",
       outcome: "needs-review",
     });
+  });
+
+  // 実行中に止めると、止める合図がエージェントに届き、失敗として理由が残ること、終わったあとは止められないことを検証する
+  it("実行中に止めると失敗として残る", async () => {
+    const runStore = new JsonRunStore(join(dir, "runs.json"));
+    const runStops = new RunStops();
+    let stopped: boolean | undefined;
+    const agent = async (_prompt: string, options: ExecOptions) => {
+      stopped = runStops.stop((await runStore.list())[0].id);
+      if (options.signal?.aborted) {
+        throw new Error("人が停止しました");
+      }
+      return "止まらずに終わった";
+    };
+
+    const run = await runTask(
+      { id: "task-1", title: "同期", prompt: "同期して" },
+      { runStore, runner: createAgentRunner({ ask: agent }), runStops, logError: () => {} },
+    );
+
+    expect(stopped).toBe(true);
+    expect(await runStore.get(run.id)).toMatchObject({ status: "failed", error: "人が停止しました" });
+    expect(runStops.stop(run.id)).toBe(false);
   });
 
   // 実行中は途中の出力をその実行のものとしてメモリに持ち、成功しても失敗しても、終わると消し、記録には残さないことを検証する

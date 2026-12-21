@@ -12,6 +12,7 @@ import { createAgentRunner } from "./core/runs/runTask";
 import { runSuggestions } from "./core/suggestions/runSuggestions";
 import { JsonProjectStore } from "./core/projects/projectStore";
 import { JsonRunStore } from "./core/runs/runStore";
+import { RunStops } from "./core/runs/runStops";
 import { defaultMaxParallelRuns, JsonSettingsStore } from "./core/settings/settingsStore";
 import { JsonSuggestionStore } from "./core/suggestions/suggestionStore";
 import { JsonTaskStore } from "./core/schedules/taskStore";
@@ -41,6 +42,7 @@ const deps = {
   },
   memoryStore: new FileTaskMemoryStore(join(dataDir, "memory")),
   liveOutput: new LiveOutput(),
+  runStops: new RunStops(),
   worktrees: createGitWorktrees(join(dataDir, "worktrees")),
 };
 

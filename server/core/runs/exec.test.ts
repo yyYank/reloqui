@@ -1,6 +1,6 @@
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { execWithStdin } from "./exec";
 
 describe("execWithStdin", () => {
@@ -9,6 +9,57 @@ describe("execWithStdin", () => {
     await expect(execWithStdin("sleep", ["2"], "", { cwd: tmpdir(), timeoutMs: 100 })).rejects.toThrow(
       "タイムアウトしました",
     );
+  });
+
+  // 止める合図が届いたら、コマンドが起動した子プロセスも一緒に止め、人が止めたと分かるエラーにすることを検証する
+  it("合図が届いたら子プロセスごと止める", async () => {
+    const script =
+      'const c = require("node:child_process").spawn("sleep", ["30"], { detached: true, stdio: "ignore" });' +
+      'process.stdout.write(String(c.pid) + "\\n"); setInterval(() => {}, 1000);';
+    const stops = new AbortController();
+    let grandchild = 0;
+    const running = execWithStdin("node", ["-e", script], "", {
+      cwd: tmpdir(),
+      timeoutMs: 3000,
+      signal: stops.signal,
+      onOutput: (text) => {
+        grandchild = Number(text);
+        stops.abort();
+      },
+    });
+
+    await expect(running).rejects.toThrow("人が停止しました");
+    await vi.waitFor(() => expect(() => process.kill(grandchild, 0)).toThrow());
+  });
+
+  // 終了の合図を無視するコマンドも、待つ時間を過ぎたら強制終了することを検証する
+  it("終了を頼んでも終わらなければ強制終了する", async () => {
+    const script =
+      'process.on("SIGTERM", () => {}); process.stdout.write("ready"); setInterval(() => {}, 1000); setTimeout(() => process.exit(0), 3000);';
+    const stops = new AbortController();
+    const startedAt = Date.now();
+    const running = execWithStdin("node", ["-e", script], "", {
+      cwd: tmpdir(),
+      signal: stops.signal,
+      killGraceMs: 100,
+      onOutput: () => stops.abort(),
+    });
+
+    await expect(running).rejects.toThrow("人が停止しました");
+    expect(Date.now() - startedAt).toBeLessThan(2500);
+  });
+
+  // 動かす前に合図が届いていたら、コマンドを動かさないことを検証する
+  it("先に止められていたら動かさない", async () => {
+    const outputs: string[] = [];
+    await expect(
+      execWithStdin("echo", ["hi"], "", {
+        cwd: tmpdir(),
+        signal: AbortSignal.abort(),
+        onOutput: (text) => outputs.push(text),
+      }),
+    ).rejects.toThrow("人が停止しました");
+    expect(outputs).toEqual([]);
   });
 
   // stderr に 1MB を超えるログが出ても、コマンドを打ち切らずに stdout を返すことを検証する

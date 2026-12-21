@@ -5,7 +5,7 @@ export type FlowStation = "planned" | "queued" | "running" | "arrived";
 // 流れの図の札。key は、予定と順番待ちのあいだ・実行中と届いたもののあいだで変わらない
 export type FlowCard = { key: string; taskId: string; title: string; projectId: string | null } & (
   | { station: "planned" | "queued"; scheduledAt: string }
-  | { station: "running"; startedAt: string; lastOutput?: RunningRun["lastOutput"] }
+  | { station: "running"; runId: string; startedAt: string; lastOutput?: RunningRun["lastOutput"] }
   | { station: "arrived"; state: FinishedState; finishedAt: string }
 );
 
@@ -42,6 +42,7 @@ export function flowOf({ planned, queued, running, today }: Activity): Flow {
       cards: running.map(({ id, taskId, title, projectId, startedAt, lastOutput }) => ({
         key: `run:${id}`,
         station: "running",
+        runId: id,
         taskId,
         title,
         projectId,

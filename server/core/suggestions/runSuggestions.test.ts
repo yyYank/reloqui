@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { JsonProjectStore } from "../projects/projectStore";
 import { LiveOutput } from "../runs/liveOutput";
 import { JsonRunStore } from "../runs/runStore";
+import { RunStops } from "../runs/runStops";
 import { runSuggestions, SUGGEST_TASK_ID } from "./runSuggestions";
 import { defaultSettings, JsonSettingsStore } from "../settings/settingsStore";
 import { JsonSuggestionStore } from "./suggestionStore";
@@ -101,6 +102,29 @@ describe("runSuggestions", () => {
     expect(liveOutput.last((await deps.runStore.latestByTask(SUGGEST_TASK_ID))?.id ?? "")).toBeUndefined();
     expect(prompts).toHaveLength(1);
     expect(prompts[0]).not.toContain("Slack の内容");
+  });
+
+  // 提案を作る実行も途中で止められ、失敗として残って提案は増えないことを検証する
+  it("提案を作る実行を止められる", async () => {
+    await deps.projectStore.create({ name: "reloqui", folders: [{ name: "reloqui", path: dir }] });
+    const runStops = new RunStops();
+    deps.runStops = runStops;
+    deps.agent = {
+      ask: async (_prompt, options) => {
+        runStops.stop((await deps.runStore.latestByTask(SUGGEST_TASK_ID))?.id ?? "");
+        if (options.signal?.aborted) {
+          throw new Error("人が停止しました");
+        }
+        return "[]";
+      },
+    };
+
+    await runSuggestions(deps, new Date(2026, 10, 27, 9, 30));
+
+    const run = await deps.runStore.latestByTask(SUGGEST_TASK_ID);
+    expect(run).toMatchObject({ status: "failed", error: "人が停止しました" });
+    expect(await deps.suggestionStore.list()).toEqual([]);
+    expect(runStops.stop(run?.id ?? "")).toBe(false);
   });
 
   // 提案をオフにしているとき、またはプロジェクトがないときは作らないことを検証する

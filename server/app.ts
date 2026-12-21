@@ -8,6 +8,7 @@ import { type JsonProjectStore, projectPath } from "./core/projects/projectStore
 import { deleteProject, listProjects, parseNewProject } from "./core/projects/projects";
 import type { LiveOutput } from "./core/runs/liveOutput";
 import type { JsonRunStore } from "./core/runs/runStore";
+import type { RunStops } from "./core/runs/runStops";
 import { type JsonSettingsStore, parseSettings } from "./core/settings/settingsStore";
 import { isSelectableProject, resolveSelectedProject } from "./core/settings/selectedProject";
 import type { JsonSuggestionStore } from "./core/suggestions/suggestionStore";
@@ -30,6 +31,8 @@ export type AppDeps = {
   memoryStore?: TaskMemoryStore;
   // 省略すると途中の出力を返さない
   liveOutput?: LiveOutput;
+  // 省略すると実行中のものを止められない
+  runStops?: RunStops;
   // worktree で動かすタスクの worktree を作る
   worktrees?: Worktrees;
 };
@@ -61,6 +64,7 @@ export function createApp({
   runners,
   memoryStore,
   liveOutput,
+  runStops,
   worktrees,
 }: AppDeps) {
   const app = new Hono().basePath("/api");
@@ -155,11 +159,16 @@ export function createApp({
     if (!task) {
       return c.json({ error: "not found" }, 404);
     }
-    runTask(task, { runStore, runner: runners[task.agent ?? "claude"], memoryStore, liveOutput, worktrees }).catch(
-      (error) => {
-        console.error("run now failed", error);
-      },
-    );
+    runTask(task, {
+      runStore,
+      runner: runners[task.agent ?? "claude"],
+      memoryStore,
+      liveOutput,
+      runStops,
+      worktrees,
+    }).catch((error) => {
+      console.error("run now failed", error);
+    });
     return c.body(null, 202);
   });
 
@@ -251,6 +260,7 @@ export function createApp({
         runner: runners[task.agent ?? "claude"],
         memoryStore,
         liveOutput,
+        runStops,
         worktrees,
         reuseWorktree: previous.worktree,
       },
@@ -258,6 +268,15 @@ export function createApp({
       console.error("continue failed", error);
     });
     return c.body(null, 202);
+  });
+
+  // 止める合図を送るだけで、終わるのは待たない。止まった実行は失敗として記録に残る
+  app.post("/runs/:id/stop", async (c) => {
+    const run = await runStore.get(c.req.param("id"));
+    if (!run) {
+      return c.json({ error: "not found" }, 404);
+    }
+    return runStops?.stop(run.id) ? c.body(null, 202) : c.json({ error: "実行中ではありません" }, 409);
   });
 
   // worktree で動いた実行の worktree。片付ける前に、受け取っていない変更を人間が確かめるために使う
@@ -400,9 +419,11 @@ export function createApp({
     });
     await suggestionStore.update(suggestion.id, { archivedAt: new Date().toISOString(), acceptedTaskId: task.id });
     const prompt = instruction ? `${task.prompt}\n\n追加の指示:\n${instruction}` : task.prompt;
-    runTask({ ...task, prompt }, { runStore, runner: runners.codex, memoryStore, liveOutput }).catch((error) => {
-      console.error("accept suggestion failed", error);
-    });
+    runTask({ ...task, prompt }, { runStore, runner: runners.codex, memoryStore, liveOutput, runStops }).catch(
+      (error) => {
+        console.error("accept suggestion failed", error);
+      },
+    );
     return c.body(null, 202);
   });
 

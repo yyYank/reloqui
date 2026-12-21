@@ -9,6 +9,7 @@ import { withStatusInstruction } from "./core/runs/outcome";
 import { JsonProjectStore } from "./core/projects/projectStore";
 import { LiveOutput } from "./core/runs/liveOutput";
 import { JsonRunStore } from "./core/runs/runStore";
+import { RunStops } from "./core/runs/runStops";
 import { createAgentRunner } from "./core/runs/runTask";
 import { defaultOllamaSettings } from "./core/schedules/ollamaSettings";
 import { FileTaskMemoryStore, withMemory } from "./core/schedules/taskMemory";
@@ -428,6 +429,41 @@ describe("app", () => {
       expect(await runStore.latestByTask(task.id)).toMatchObject({ status: "succeeded", output: "同期しました" });
     });
     expect(prompts).toEqual([withStatusInstruction("同期して")]);
+  });
+
+  // 今すぐ実行したものを止めると合図が届いて失敗で終わること、終わった実行は 409、存在しない ID は 404 になることを検証する
+  it("POST /api/runs/:id/stop で実行中のものを止める", async () => {
+    const agent = (_prompt: string, options: { signal?: AbortSignal }) =>
+      new Promise<string>((_, reject) => {
+        options.signal?.addEventListener("abort", () => reject(new Error("人が停止しました")));
+      });
+    const runner = createAgentRunner({ ask: agent });
+    const app = createApp({
+      taskStore,
+      runStore,
+      projectStore,
+      settingsStore,
+      suggestionStore,
+      runStops: new RunStops(),
+      runners: { claude: runner, codex: runner, ollama: runner, command: runner },
+    });
+    const task = await taskStore.create({ title: "同期", prompt: "同期して", schedule: "09:00" });
+    const stop = (id: string) => app.request(`/api/runs/${id}/stop`, { method: "POST" });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await app.request(`/api/schedules/${task.id}/run`, { method: "POST" });
+    const run = await vi.waitFor(async () => {
+      const latest = await runStore.latestByTask(task.id);
+      expect(latest?.status).toBe("running");
+      return latest;
+    });
+    expect((await stop(run?.id ?? "")).status).toBe(202);
+    await vi.waitFor(async () =>
+      expect(await runStore.latestByTask(task.id)).toMatchObject({ status: "failed", error: "人が停止しました" }),
+    );
+
+    expect((await stop(run?.id ?? "")).status).toBe(409);
+    expect((await stop("missing")).status).toBe(404);
   });
 
   // 停止すると一覧に停止中と出て、再開すると消えること、存在しない ID は 404 になることを検証する

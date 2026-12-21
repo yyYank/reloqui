@@ -312,6 +312,7 @@ export function SchedulesPage({ selectedProject }: { selectedProject: string }) 
                 onChange={(e) => setForm({ ...form, repeat: defaultRepeat(e.target.value as Repeat["type"]) })}
               >
                 <option value="daily">毎日</option>
+                <option value="weekdays">平日（月〜金）</option>
                 <option value="weekly">毎週</option>
                 <option value="monthly">毎月</option>
               </select>

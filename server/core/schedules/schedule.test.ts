@@ -31,6 +31,21 @@ describe("isDue（毎週・毎月）", () => {
     expect(isDue("09:00", undefined, friday, { type: "weekly", weekday: 1 })).toBe(false);
   });
 
+  // 平日は月曜から金曜だけ実行し、土曜と日曜は実行しないことを検証する
+  it("平日は月曜から金曜だけ true", () => {
+    // 2026-11-23 は月曜日。そこから日曜日までの 7 日間
+    const week = [23, 24, 25, 26, 27, 28, 29].map((day) => new Date(2026, 10, day, 9, 30));
+    expect(week.map((now) => isDue("09:00", undefined, now, { type: "weekdays" }))).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+
   // 毎月は指定した日にちだけ実行することを検証する
   it("毎月は指定した日にちだけ true", () => {
     expect(isDue("09:00", undefined, friday, { type: "monthly", day: 27 })).toBe(true);

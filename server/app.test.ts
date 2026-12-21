@@ -619,7 +619,7 @@ describe("app", () => {
     ]);
   });
 
-  // 毎週・毎月の繰り返しを登録でき、正しくない繰り返しは 400 になることを検証する
+  // 平日・毎週・毎月の繰り返しを登録でき、正しくない繰り返しは 400 になることを検証する
   it("POST /api/schedules で繰り返しを指定できる", async () => {
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
     const post = (repeat: unknown) =>
@@ -636,6 +636,7 @@ describe("app", () => {
         }),
       });
 
+    expect((await post({ type: "weekdays" })).status).toBe(201);
     expect((await post({ type: "weekly", weekday: 5 })).status).toBe(201);
     expect((await post({ type: "monthly", day: 31 })).status).toBe(201);
     expect((await post({ type: "weekly", weekday: 7 })).status).toBe(400);
@@ -644,6 +645,7 @@ describe("app", () => {
 
     const schedules = await (await app.request("/api/schedules")).json();
     expect(schedules.map((entry: { repeat: unknown }) => entry.repeat)).toEqual([
+      { type: "weekdays" },
       { type: "weekly", weekday: 5 },
       { type: "monthly", day: 31 },
     ]);

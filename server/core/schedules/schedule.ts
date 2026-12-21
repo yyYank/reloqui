@@ -1,7 +1,15 @@
-export type Repeat = { type: "daily" } | { type: "weekly"; weekday: number } | { type: "monthly"; day: number };
+export type Repeat =
+  | { type: "daily" }
+  | { type: "weekdays" }
+  | { type: "weekly"; weekday: number }
+  | { type: "monthly"; day: number };
 
 // 月にない日にち（例: 11月31日）は月末として扱う
 function isScheduledDay(repeat: Repeat, now: Date): boolean {
+  // 祝日は見ない。月曜から金曜なら祝日でも予定の日として扱う
+  if (repeat.type === "weekdays") {
+    return now.getDay() >= 1 && now.getDay() <= 5;
+  }
   if (repeat.type === "weekly") {
     return now.getDay() === repeat.weekday;
   }

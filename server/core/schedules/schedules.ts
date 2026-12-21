@@ -76,6 +76,9 @@ function parseRepeat(value: unknown): Repeat | undefined {
   if (repeat?.type === "daily") {
     return { type: "daily" };
   }
+  if (repeat?.type === "weekdays") {
+    return { type: "weekdays" };
+  }
   if (repeat?.type === "weekly" && isIntegerIn(repeat.weekday, 0, 6)) {
     return { type: "weekly", weekday: repeat.weekday };
   }

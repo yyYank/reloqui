@@ -559,13 +559,30 @@ p {
   flex: 1;
 }
 
+.schedule-row .inbox-row-head {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.schedule-row .inbox-row-title {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
 .agent-badge {
+  flex-shrink: 0;
   padding: 2px 12px;
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent);
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.schedule-row.selected .agent-badge {
+  background: var(--surface);
 }
 
 .schedule-form {

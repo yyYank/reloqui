@@ -1,5 +1,6 @@
 import { Brain, Calendar, Copy, Pause, Play, Plus, RotateCcw, Save, Trash2, Undo2, X } from "lucide-react";
 import { type SubmitEvent, useEffect, useState } from "react";
+import { AgentIcon } from "../AgentIcon";
 import { renderMarkdown } from "../markdown/renderMarkdown";
 import { defaultProjectId, matchesProject } from "../projects/projectFilter";
 import { folderChoice, type ProjectOption, projectFolders, projectLabel } from "./folderChoice";
@@ -265,7 +266,10 @@ export function SchedulesPage({ selectedProject }: { selectedProject: string }) 
                   <span className="inbox-row-head">
                     <span className="inbox-row-title">{entry.title}</span>
                     {entry.paused && <span className="agent-badge">停止中</span>}
-                    <span className="agent-badge">{entry.agent}</span>
+                    <span className="agent-badge">
+                      <AgentIcon agent={entry.agent} />
+                      {entry.agent}
+                    </span>
                     <span className="agent-badge">{projectLabel(entry.projectId ?? null, projects)}</span>
                     {entry.worktree && <span className="agent-badge">worktree</span>}
                   </span>

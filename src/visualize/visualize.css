@@ -265,6 +265,19 @@
   animation: live-blink 1s steps(2) infinite;
 }
 
+/* 実行中の札のエージェントのアイコンを明滅させ、いま動いていることを伝える */
+.activity-card.running .agent-icon {
+  margin-right: 6px;
+  vertical-align: -1px;
+  animation: agent-blink 1.6s ease-in-out infinite;
+}
+
+@keyframes agent-blink {
+  50% {
+    opacity: 0.3;
+  }
+}
+
 @keyframes live-blink {
   50% {
     opacity: 0;
@@ -562,6 +575,7 @@
   .flow-pipe.flowing,
   .band-bar.running,
   .live-output-line::after,
+  .activity-card.running .agent-icon,
   .running-indicator-mark.spinning {
     animation: none;
   }

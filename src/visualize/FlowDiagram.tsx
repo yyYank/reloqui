@@ -1,4 +1,5 @@
 import { Fragment, useRef } from "react";
+import { AgentIcon } from "../AgentIcon";
 import type { Activity } from "./activity";
 import { clockLabel } from "./todayBand";
 import { ElapsedRing } from "./ElapsedRing";
@@ -82,7 +83,10 @@ export function FlowDiagram({
                         <ElapsedRing ratio={ringRatio(elapsedMs(card.startedAt, now), activity.timeoutMinutes)} />
                       )}
                       <div className="activity-card-body">
-                        <strong title={card.title}>{card.title}</strong>
+                        <strong title={card.title}>
+                          {card.station === "running" && <AgentIcon agent={card.agent} />}
+                          {card.title}
+                        </strong>
                         <span className="activity-card-meta">
                           <span className="activity-project">{projectLabelOf(card.projectId)}</span>
                           <CardStatus card={card} now={now} timeoutMinutes={activity.timeoutMinutes} />

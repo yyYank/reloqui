@@ -35,7 +35,7 @@ describe("FlowDiagram", () => {
   it("実行中の実行を 1 件 1 枚の札で出す", () => {
     const html = render({ running: [run("a", "PR の確認"), run("b", "Issue の棚卸し")] });
 
-    expect(html.match(/<li/g)).toHaveLength(2);
+    expect(html.match(/<li /g)).toHaveLength(2);
     expect(html).toContain("PR の確認");
     expect(html).toContain("Issue の棚卸し");
     expect(html).toContain("認証基盤");
@@ -67,7 +67,7 @@ describe("FlowDiagram", () => {
     });
 
     expect(html).toContain("&lt;img src=x onerror=alert(1)&gt; を読んでいます");
-    expect(html).not.toContain("<img");
+    expect(html).not.toContain("<img src=x");
     expect(html.match(/最後の出力から 12秒/g)).toHaveLength(1);
     expect(html.match(/class="live-output"/g)).toHaveLength(1);
   });
@@ -102,5 +102,12 @@ describe("FlowDiagram", () => {
 
     expect(render({ planned })).not.toContain("flowing");
     expect(render({ planned, running: [run("r", "同期")] }).match(/flowing/g)).toHaveLength(2);
+  });
+
+  // 実行中の札に、エージェントが claude か codex と分かるときだけアイコンが出ることを検証する
+  it("実行中の札にエージェントのアイコンを出す", () => {
+    const html = render({ running: [run("a", "PR の確認"), { ...run("b", "Issue の棚卸し"), agent: null }] });
+
+    expect(html.match(/src="\/icons\/codex.svg"/g)).toHaveLength(1);
   });
 });

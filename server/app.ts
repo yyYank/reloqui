@@ -17,7 +17,7 @@ import type { TaskMemoryStore } from "./core/schedules/taskMemory";
 import { isDirectory, listSchedules, parseNewSchedule } from "./core/schedules/schedules";
 import { compile } from "./core/runs/sh";
 import { isCommand } from "./core/runs/commandRunner";
-import type { AgentName, JsonTaskStore, NewTask } from "./core/schedules/taskStore";
+import type { AgentName, JsonTaskStore, NewTask, Task } from "./core/schedules/taskStore";
 import type { Worktrees } from "./core/runs/worktree";
 
 export type AppDeps = {
@@ -154,11 +154,7 @@ export function createApp({
   });
 
   // CLI の実行は数分かかるので待たずに返し、結果は実行の記録（Inbox）に残す
-  app.post("/schedules/:id/run", async (c) => {
-    const task = await taskStore.get(c.req.param("id"));
-    if (!task) {
-      return c.json({ error: "not found" }, 404);
-    }
+  const runNow = (task: Task) => {
     runTask(task, {
       runStore,
       runner: runners[task.agent ?? "claude"],
@@ -169,6 +165,14 @@ export function createApp({
     }).catch((error) => {
       console.error("run now failed", error);
     });
+  };
+
+  app.post("/schedules/:id/run", async (c) => {
+    const task = await taskStore.get(c.req.param("id"));
+    if (!task) {
+      return c.json({ error: "not found" }, 404);
+    }
+    runNow(task);
     return c.body(null, 202);
   });
 

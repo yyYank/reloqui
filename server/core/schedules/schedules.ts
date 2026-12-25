@@ -89,9 +89,25 @@ function parseRepeat(value: unknown): Repeat | undefined {
 }
 
 export function parseNewSchedule(body: unknown): NewTask | undefined {
-  const { title, prompt, schedule, agent, cwd, repeat, projectId, worktree, variables, allowedTools } = (body ??
-    {}) as Record<string, unknown>;
-  if (!isFilled(title) || !isFilled(prompt) || !isTime(schedule) || !isFilled(cwd)) {
+  const { schedule, repeat } = (body ?? {}) as Record<string, unknown>;
+  if (!isTime(schedule)) {
+    return undefined;
+  }
+  const parsedRepeat = parseRepeat(repeat);
+  if (!parsedRepeat) {
+    return undefined;
+  }
+  const fields = parseTaskFields(body);
+  return fields && { ...fields, schedule, repeat: parsedRepeat };
+}
+
+// 定期実行と手動実行に共通する項目。時刻と繰り返しは持たない
+export function parseTaskFields(body: unknown): NewTask | undefined {
+  const { title, prompt, agent, cwd, projectId, worktree, variables, allowedTools } = (body ?? {}) as Record<
+    string,
+    unknown
+  >;
+  if (!isFilled(title) || !isFilled(prompt) || !isFilled(cwd)) {
     return undefined;
   }
   if (!agentNames.includes(agent as AgentName)) {
@@ -99,10 +115,6 @@ export function parseNewSchedule(body: unknown): NewTask | undefined {
   }
   // 指定がなければ未分類。登録のある Project かどうかは、呼ぶ側が確かめる
   if (projectId !== undefined && projectId !== null && !isFilled(projectId)) {
-    return undefined;
-  }
-  const parsedRepeat = parseRepeat(repeat);
-  if (!parsedRepeat) {
     return undefined;
   }
   // 環境変数は AI のランナーだけ。command は持たない
@@ -118,10 +130,8 @@ export function parseNewSchedule(body: unknown): NewTask | undefined {
   const task: NewTask = {
     title,
     prompt,
-    schedule,
     agent: agent as AgentName,
     cwd,
-    repeat: parsedRepeat,
     projectId: projectId ?? null,
     // worktree で動かすのは AI のランナーだけ。command は作業フォルダで動かす
     ...(worktree === true && agent !== "command" && { worktree: true }),

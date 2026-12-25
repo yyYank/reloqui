@@ -1,3 +1,4 @@
+import { listManual, parseNewManual } from "./core/manual/manual";
 import { Hono } from "hono";
 import { csrf } from "hono/csrf";
 import { getActivity } from "./core/activity/activity";
@@ -40,6 +41,8 @@ export type AppDeps = {
 const localHosts = ["localhost", "127.0.0.1"];
 const invalidScheduleMessage =
   "名前・指示文（コマンド）・時刻(HH:MM)・ランナー・作業フォルダ・環境変数・許可するツールを正しく指定してください（環境変数の名前に TOKEN・SECRET・KEY は使えません。許可するツールは Bash(gh issue list:*) のように書いてください）";
+const invalidManualMessage =
+  "名前・指示文（コマンド）・ランナー・作業フォルダ・環境変数・許可するツールを正しく指定してください（環境変数の名前に TOKEN・SECRET・KEY は使えません。許可するツールは Bash(gh issue list:*) のように書いてください）";
 const missingFolderMessage = "作業フォルダが見つかりません";
 const unknownProjectMessage = "登録されていないプロジェクトです";
 const invalidProjectMessage = "名前を指定し、フォルダにはパスを指定してください";
@@ -169,6 +172,68 @@ export function createApp({
 
   app.post("/schedules/:id/run", async (c) => {
     const task = await taskStore.get(c.req.param("id"));
+    if (!task) {
+      return c.json({ error: "not found" }, 404);
+    }
+    runNow(task);
+    return c.body(null, 202);
+  });
+
+  app.get("/manual", async (c) => c.json(await listManual(taskStore, runStore, await projectStore.list())));
+
+  // 登録と更新で確かめることは定期実行と同じ。合わなければ理由を返す
+  const manualError = async (input: NewTask | undefined): Promise<string | undefined> => {
+    if (!input) {
+      return invalidManualMessage;
+    }
+    if (!(await isDirectory(input.cwd))) {
+      return missingFolderMessage;
+    }
+    if (await isUnknownProject(input.projectId)) {
+      return unknownProjectMessage;
+    }
+    return commandError(input);
+  };
+
+  // 定期実行の ID では、手動実行として扱わない
+  const manualTask = async (id: string) => {
+    const task = await taskStore.get(id);
+    return task?.manual ? task : undefined;
+  };
+
+  app.post("/manual", async (c) => {
+    const input = parseNewManual(await c.req.json().catch(() => undefined));
+    const error = await manualError(input);
+    if (error || !input) {
+      return c.json({ error }, 400);
+    }
+    return c.json(await taskStore.create(input), 201);
+  });
+
+  app.put("/manual/:id", async (c) => {
+    if (!(await manualTask(c.req.param("id")))) {
+      return c.json({ error: "not found" }, 404);
+    }
+    const input = parseNewManual(await c.req.json().catch(() => undefined));
+    const error = await manualError(input);
+    if (error || !input) {
+      return c.json({ error }, 400);
+    }
+    return c.json(await taskStore.update(c.req.param("id"), input));
+  });
+
+  // 過去の実行結果は Inbox と History に残すため、タスクだけを消す
+  app.delete("/manual/:id", async (c) => {
+    if (!(await manualTask(c.req.param("id")))) {
+      return c.json({ error: "not found" }, 404);
+    }
+    await taskStore.delete(c.req.param("id"));
+    return c.body(null, 204);
+  });
+
+  // CLI の実行は数分かかるので待たずに返し、結果は実行の記録（Inbox）に残す
+  app.post("/manual/:id/run", async (c) => {
+    const task = await manualTask(c.req.param("id"));
     if (!task) {
       return c.json({ error: "not found" }, 404);
     }

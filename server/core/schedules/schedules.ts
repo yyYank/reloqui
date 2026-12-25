@@ -41,7 +41,7 @@ export async function listSchedules(
   return entries;
 }
 
-function toLastRun(run: Run): ScheduleEntry["lastRun"] {
+export function toLastRun(run: Run): ScheduleEntry["lastRun"] {
   if (run.status === "succeeded") {
     const output = run.output ?? "";
     return {

@@ -495,6 +495,84 @@ describe("app", () => {
     expect(res.status).toBe(404);
   });
 
+  // 手動実行を登録すると、時刻を持たずに Manual の一覧に出て、Schedules の一覧と自動の実行の対象には入らないことを検証する
+  it("POST /api/manual で登録した手動実行が GET /api/manual にだけ出る", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+
+    const created = await app.request("/api/manual", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: "PR のコンフリクト解消",
+        prompt: "#12 のコンフリクトを解消して",
+        agent: "codex",
+        cwd: dir,
+      }),
+    });
+    expect(created.status).toBe(201);
+    const task = await created.json();
+    await taskStore.create({ title: "提案から動かしたタスク", prompt: "動かす" });
+    const run = await runStore.start(task.id, new Date("2026-12-25T00:00:00.000Z"));
+    await runStore.fail(run.id, "CLIが異常終了した", new Date("2026-12-25T00:01:00.000Z"));
+
+    expect(await (await app.request("/api/manual")).json()).toEqual([
+      {
+        id: task.id,
+        title: "PR のコンフリクト解消",
+        prompt: "#12 のコンフリクトを解消して",
+        agent: "codex",
+        cwd: dir,
+        projectId: null,
+        manual: true,
+        lastRun: { status: "failed", startedAt: "2026-12-25T00:00:00.000Z", body: "CLIが異常終了した" },
+      },
+    ]);
+    expect(await (await app.request("/api/schedules")).json()).toEqual([]);
+  });
+
+  // 名前や作業フォルダが足りない手動実行は、理由つきの 400 で断ることを検証する
+  it("POST /api/manual は足りない項目があれば 400 にする", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+
+    const res = await app.request("/api/manual", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "", prompt: "解消して", agent: "codex", cwd: dir }),
+    });
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toContain("名前");
+    expect(await taskStore.list()).toEqual([]);
+  });
+
+  // 手動実行は更新・削除・実行ができ、定期実行の ID は手動実行として扱わず 404 にすることを検証する
+  it("PUT・DELETE・POST run の /api/manual/:id は手動実行だけを扱う", async () => {
+    const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });
+    const manual = await taskStore.create({
+      title: "指摘の対応",
+      prompt: "対応して",
+      agent: "codex",
+      cwd: dir,
+      manual: true,
+    });
+    const scheduled = await taskStore.create({ title: "朝の同期", prompt: "同期して", schedule: "09:00", cwd: dir });
+    const body = JSON.stringify({ title: "指摘の対応（直し）", prompt: "対応して", agent: "codex", cwd: dir });
+    const put = (id: string) =>
+      app.request(`/api/manual/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body });
+
+    expect((await put(manual.id)).status).toBe(200);
+    expect((await taskStore.get(manual.id))?.title).toBe("指摘の対応（直し）");
+    expect((await put(scheduled.id)).status).toBe(404);
+
+    expect((await app.request(`/api/manual/${manual.id}/run`, { method: "POST" })).status).toBe(202);
+    await vi.waitFor(async () => expect(await runStore.latestByTask(manual.id)).toBeDefined());
+    expect((await app.request(`/api/manual/${scheduled.id}/run`, { method: "POST" })).status).toBe(404);
+
+    expect((await app.request(`/api/manual/${scheduled.id}`, { method: "DELETE" })).status).toBe(404);
+    expect((await app.request(`/api/manual/${manual.id}`, { method: "DELETE" })).status).toBe(204);
+    expect((await taskStore.list()).map((task) => task.id)).toEqual([scheduled.id]);
+  });
+
   // アーカイブした項目は Inbox から消え、実行の記録は残ることを検証する
   it("POST /api/inbox/:id/archive でInboxから外す", async () => {
     const app = createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners });

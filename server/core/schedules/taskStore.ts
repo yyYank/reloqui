@@ -30,6 +30,8 @@ export type Task = {
   paused?: boolean;
   // 最後に再開した時刻（ISO 8601）。これより前の予定は、過ぎた分として動かさない
   resumedAt?: string;
+  // true なら手動実行。時刻を持たず、Manual の画面で「実行」を押したときだけ動く
+  manual?: boolean;
 };
 
 export type NewTask = Omit<Task, "id">;

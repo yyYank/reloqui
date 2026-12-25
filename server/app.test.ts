@@ -80,6 +80,32 @@ describe("app", () => {
     expect((await app.request("http://localhost:15174/api/health")).status).toBe(200);
   });
 
+  // 前の回答を 1 件だけ返し、件数でない before は 400、ない実行は 404 で断ることを検証する
+  it("GET /api/runs/:id/answers は前の回答を 1 件返す", async () => {
+    const task = await taskStore.create({ title: "同期", prompt: "同期して" });
+    const run = await runStore.start(task.id);
+    const page = { answer: { body: "全文", at: "2026-12-25T03:44:00.000Z" }, hasMore: false };
+    const get = vi.fn(async () => page);
+    const app = createApp({
+      taskStore,
+      runStore,
+      projectStore,
+      settingsStore,
+      suggestionStore,
+      runners,
+      pastAnswers: { get },
+    });
+
+    const res = await app.request(`/api/runs/${run.id}/answers?before=1`);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(page);
+    expect(get).toHaveBeenCalledWith(expect.objectContaining({ id: run.id }), 1);
+    expect((await app.request(`/api/runs/${run.id}/answers?before=0`)).status).toBe(400);
+    expect((await app.request(`/api/runs/${run.id}/answers?before=x`)).status).toBe(400);
+    expect((await app.request("/api/runs/none/answers?before=1")).status).toBe(404);
+  });
+
   // ヘルスチェックAPIが起動確認用のstatusを返すことを検証する
   it("GET /api/health は status ok を返す", async () => {
     const res = await createApp({ taskStore, runStore, projectStore, settingsStore, suggestionStore, runners }).request(

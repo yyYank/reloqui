@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { type MouseEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./App.css";
+import { PastAnswers } from "./answers/PastAnswers";
 import { isActiveFailure } from "./failure/failures";
 import { HistoryPage } from "./history/HistoryPage";
 import { archiveUrl, menuPosition, type Point, unarchiveUrl } from "./inbox/contextMenu";
@@ -586,6 +587,7 @@ function InboxDetail({ item, now, reload }: { item: InboxItem; now: Date; reload
       <div className="summary">
         <h3>サマリー</h3>
         <div className="markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(item.summary) }} />
+        {item.kind !== "suggestion" && <PastAnswers key={item.id} runId={item.id} />}
       </div>
 
       {item.sections.length > 0 && (

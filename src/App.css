@@ -714,6 +714,19 @@ p {
   white-space: pre-wrap;
 }
 
+.past-answers {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.past-answer {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .memory-updated {
   display: flex;
   align-items: center;

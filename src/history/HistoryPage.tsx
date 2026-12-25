@@ -1,5 +1,6 @@
 import { Clock } from "lucide-react";
 import { useEffect, useState } from "react";
+import { PastAnswers } from "../answers/PastAnswers";
 import { renderMarkdown } from "../markdown/renderMarkdown";
 import { ALL_PROJECTS, matchesProject } from "../projects/projectFilter";
 import { projectLabel } from "../schedules/folderChoice";
@@ -122,6 +123,7 @@ export function HistoryPage({
               ) : (
                 <p>{selected.state === "running" ? "実行中です。" : "出力はありません。"}</p>
               )}
+              {selected.state !== "running" && <PastAnswers key={selected.id} runId={selected.id} />}
             </div>
           </>
         )}

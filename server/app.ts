@@ -7,6 +7,7 @@ import { listHistory } from "./core/history/history";
 import { listInbox, runBody } from "./core/inbox/inbox";
 import { type JsonProjectStore, projectPath } from "./core/projects/projectStore";
 import { deleteProject, listProjects, parseNewProject } from "./core/projects/projects";
+import type { PastAnswers } from "./core/runs/codexSessions";
 import type { LiveOutput } from "./core/runs/liveOutput";
 import type { JsonRunStore } from "./core/runs/runStore";
 import type { RunStops } from "./core/runs/runStops";
@@ -36,6 +37,8 @@ export type AppDeps = {
   runStops?: RunStops;
   // worktree で動かすタスクの worktree を作る
   worktrees?: Worktrees;
+  // 省略すると前の回答はないものとして返す
+  pastAnswers?: PastAnswers;
 };
 
 const localHosts = ["localhost", "127.0.0.1"];
@@ -69,6 +72,7 @@ export function createApp({
   liveOutput,
   runStops,
   worktrees,
+  pastAnswers,
 }: AppDeps) {
   const app = new Hono().basePath("/api");
 
@@ -346,6 +350,19 @@ export function createApp({
       return c.json({ error: "not found" }, 404);
     }
     return runStops?.stop(run.id) ? c.body(null, 202) : c.json({ error: "実行中ではありません" }, 409);
+  });
+
+  // 同じ実行の中の前の回答を 1 件だけ返す。before は、画面がすでに出している回答の数
+  app.get("/runs/:id/answers", async (c) => {
+    const before = c.req.query("before") ?? "";
+    if (!/^[1-9]\d*$/.test(before)) {
+      return c.json({ error: "before は 1 以上の整数で指定してください" }, 400);
+    }
+    const run = await runStore.get(c.req.param("id"));
+    if (!run) {
+      return c.json({ error: "not found" }, 404);
+    }
+    return c.json((await pastAnswers?.get(run, Number(before))) ?? { answer: null, hasMore: false });
   });
 
   // worktree で動いた実行の worktree。片付ける前に、受け取っていない変更を人間が確かめるために使う

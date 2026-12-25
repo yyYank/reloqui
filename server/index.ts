@@ -1,8 +1,10 @@
 import { mkdirSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app";
 import { createClaudeRunner } from "./core/runs/claudeRunner";
+import { CodexSessions } from "./core/runs/codexSessions";
 import { createCodexAgent } from "./core/runs/agents/codexAgent";
 import { createOllamaRunner } from "./core/runs/ollamaRunner";
 import { execWithStdin } from "./core/runs/exec";
@@ -44,6 +46,7 @@ const deps = {
   liveOutput: new LiveOutput(),
   runStops: new RunStops(),
   worktrees: createGitWorktrees(join(dataDir, "worktrees")),
+  pastAnswers: new CodexSessions(join(process.env.CODEX_HOME ?? join(homedir(), ".codex"), "sessions")),
 };
 
 const suggestDeps = { ...deps, exec: execWithStdin, agent: createCodexAgent(execWithStdin, { readOnly: true }) };

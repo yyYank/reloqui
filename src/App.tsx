@@ -5,6 +5,7 @@ import {
   Calendar,
   Clock,
   FileText,
+  Hand,
   Inbox as InboxIcon,
   LayoutPanelLeft,
   type LucideIcon,
@@ -30,6 +31,7 @@ import { ProjectSwitcher } from "./projects/ProjectSwitcher";
 import { ProjectsPage } from "./projects/ProjectsPage";
 import { parseRoute, type Route } from "./route";
 import { projectLabel } from "./schedules/folderChoice";
+import { ManualPage } from "./manual/ManualPage";
 import { SchedulesPage } from "./schedules/SchedulesPage";
 import { SettingsPage } from "./settings/SettingsPage";
 import { ActivityPanel } from "./visualize/ActivityPanel";
@@ -46,6 +48,7 @@ const navItems: { route: Route; label: string; icon: LucideIcon }[] = [
   { route: "inbox", label: "Inbox", icon: InboxIcon },
   { route: "projects", label: "Projects", icon: LayoutPanelLeft },
   { route: "schedules", label: "Schedules", icon: Calendar },
+  { route: "manual", label: "Manual", icon: Hand },
   { route: "history", label: "History", icon: Clock },
   { route: "failure", label: "Failure", icon: TriangleAlert },
 ];
@@ -276,6 +279,7 @@ export function App() {
         <TodayPanel activity={activity} selectedProject={selectedProject} projects={projects} />
       )}
       {route === "schedules" && <SchedulesPage selectedProject={selectedProject} />}
+      {route === "manual" && <ManualPage selectedProject={selectedProject} />}
       {route === "history" && <HistoryPage selectedProject={selectedProject} projects={projects} />}
       {route === "failure" && (
         <HistoryPage

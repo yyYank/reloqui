@@ -14,7 +14,8 @@ reloqui で作業するエージェント向けの決めごとです。目指す
 
 `server/core/` は `src/` と同じく、画面の単位でフォルダを分ける。ファイルを `server/core/` の直下にフラットに置かない。
 
-- `inbox/`・`history/`・`projects/`・`schedules/`・`settings/`：同じ名前の画面（`src/` のフォルダ）に対応する中身
+- `inbox/`・`history/`・`projects/`・`schedules/`・`manual/`・`settings/`：同じ名前の画面（`src/` のフォルダ）に対応する中身
+  - `manual/` の手動実行は `schedules/` の tasks.json に `manual: true` を付けて保存し、入力欄などの部品も `src/schedules/` のものを使う
 - `runs/`：画面にない、実行の仕組み。タスクの実行（Runner）・実行の記録・結果の判定・CLI の呼び出し
   - `runs/agents/`：claude / codex を呼ぶ Agent
   - `runs/sh/`：command ランナーが使う sh の lexer・parser・validator・interpreter

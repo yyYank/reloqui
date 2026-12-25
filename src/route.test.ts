@@ -7,6 +7,7 @@ describe("parseRoute", () => {
     expect(parseRoute("#/inbox")).toBe("inbox");
     expect(parseRoute("#/projects")).toBe("projects");
     expect(parseRoute("#/schedules")).toBe("schedules");
+    expect(parseRoute("#/manual")).toBe("manual");
     expect(parseRoute("#/history")).toBe("history");
     expect(parseRoute("#/settings")).toBe("settings");
     expect(parseRoute("#/failure")).toBe("failure");
